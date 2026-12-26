@@ -25,6 +25,8 @@ var cash_label: Label
 var day_label: Label
 var reputation_label: Label
 var stock_label: Label
+var workforce_label: Label
+var assets_label: Label
 var message_label: Label
 var company_label: Label
 var building_buttons: Dictionary = {}
@@ -65,6 +67,8 @@ func _build_interface() -> void:
 	cash_label = _stat_card(stats, "КАПІТАЛ", "$10,000", Color("#50dda8"))
 	stock_label = _stat_card(stats, "ТОВАРИ / СИРОВИНА", "0 / 0", Color("#e9f1fa"))
 	reputation_label = _stat_card(stats, "РЕПУТАЦІЯ", "10 / 100", Color("#83b8ff"))
+	workforce_label = _stat_card(stats, "КОМАНДА", "0", Color("#f2c879"))
+	assets_label = _stat_card(stats, "БІЗНЕСИ", "0 / 36", Color("#b7a3ff"))
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 12)
@@ -231,6 +235,8 @@ func _refresh() -> void:
 	day_label.text = str(day)
 	reputation_label.text = "%d / 100" % reputation
 	stock_label.text = "%d / %d" % [finished_goods, raw_materials]
+	workforce_label.text = str(workers)
+	assets_label.text = "%d / %d" % [_building_count(), PLOT_COUNT]
 	_update_world()
 	_refresh_buttons()
 
