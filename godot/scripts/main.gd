@@ -300,6 +300,7 @@ func _refresh_buttons() -> void:
 func _update_world() -> void:
 	if is_instance_valid(world_view):
 		world_view.set_buildings(buildings)
+		world_view.set_workforce(workers)
 
 func _building_count() -> int:
 	var count := 0
