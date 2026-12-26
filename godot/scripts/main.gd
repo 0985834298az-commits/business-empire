@@ -13,6 +13,9 @@ const BUILDINGS := {
 var cash: int = 10000
 var day: int = 1
 var reputation: int = 10
+var raw_materials: int = 0
+var finished_goods: int = 0
+var workers: int = 0
 var company_name := "Northstar Group"
 var selected_kind := "shop"
 var selected_plot: int = -1
@@ -60,7 +63,7 @@ func _build_interface() -> void:
 	stats.add_theme_constant_override("separation", 10)
 	root.add_child(stats)
 	cash_label = _stat_card(stats, "КАПІТАЛ", "$10,000", Color("#50dda8"))
-	stock_label = _stat_card(stats, "ПІДПРИЄМСТВА", "0", Color("#e9f1fa"))
+	stock_label = _stat_card(stats, "ТОВАРИ / СИРОВИНА", "0 / 0", Color("#e9f1fa"))
 	reputation_label = _stat_card(stats, "РЕПУТАЦІЯ", "10 / 100", Color("#83b8ff"))
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -89,6 +92,17 @@ func _build_interface() -> void:
 		side_box.add_child(button)
 		building_buttons[kind] = button
 	side_box.add_child(HSeparator.new())
+	side_box.add_child(_label("ОПЕРАЦІЇ", 16, Color("#ffffff")))
+	var supply_button := Button.new()
+	supply_button.text = "Купити 25 сировини · $500"
+	supply_button.custom_minimum_size = Vector2(0, 42)
+	supply_button.pressed.connect(_buy_materials)
+	side_box.add_child(supply_button)
+	var worker_button := Button.new()
+	worker_button.text = "Найняти працівника · $700"
+	worker_button.custom_minimum_size = Vector2(0, 42)
+	worker_button.pressed.connect(_hire_worker)
+	side_box.add_child(worker_button)
 	message_label = _label("Обрано: Магазин. Натисни на вільну клітинку.", 13, Color("#b9c9da"))
 	message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	side_box.add_child(message_label)
@@ -177,31 +191,70 @@ func _on_plot_selected(index: int) -> void:
 
 func _finish_day() -> void:
 	var income := 0
-	var expenses := 0
+	var expenses := workers * 50
+	var produced := 0
+	var sold := 0
+	var factories := 0
+	var shops := 0
 	for kind in buildings:
 		if kind == "":
 			continue
 		var data: Dictionary = BUILDINGS[kind]
-		income += int(data.income)
 		expenses += int(data.expense)
+		if kind == "factory":
+			factories += 1
+		elif kind == "shop":
+			shops += 1
+	# Factories consume raw materials and create finished goods.
+	var production_capacity := factories * (5 + workers * 2)
+	produced = mini(raw_materials, production_capacity)
+	raw_materials -= produced
+	finished_goods += produced
+	# Shops sell only goods that have actually been produced.
+	var sales_capacity := shops * (8 + workers)
+	sold = mini(finished_goods, sales_capacity)
+	finished_goods -= sold
+	income = sold * 75
 	var result := income - expenses
 	cash += result
 	day += 1
-	if result > 0:
+	if sold > 0:
 		reputation = mini(100, reputation + 1)
 	elif result < 0:
 		reputation = maxi(0, reputation - 1)
 	_refresh()
 	_save_game()
-	message_label.text = "День завершено. Дохід $%s · витрати $%s · результат %s$%s." % [_money(income), _money(expenses), "+" if result >= 0 else "-", _money(absi(result))]
+	message_label.text = "День %d завершено: вироблено %d, продано %d. Виручка $%s · витрати $%s · результат %s$%s." % [day - 1, produced, sold, _money(income), _money(expenses), "+" if result >= 0 else "-", _money(absi(result))]
 
 func _refresh() -> void:
 	cash_label.text = "$" + _money(cash)
 	day_label.text = str(day)
 	reputation_label.text = "%d / 100" % reputation
-	stock_label.text = "%d" % _building_count()
+	stock_label.text = "%d / %d" % [finished_goods, raw_materials]
 	_update_world()
 	_refresh_buttons()
+
+func _buy_materials() -> void:
+	const PRICE := 500
+	if cash < PRICE:
+		message_label.text = "Недостатньо коштів на закупівлю сировини."
+		return
+	cash -= PRICE
+	raw_materials += 25
+	message_label.text = "Закуплено 25 одиниць сировини за $500."
+	_refresh()
+	_save_game()
+
+func _hire_worker() -> void:
+	const HIRING_COST := 700
+	if cash < HIRING_COST:
+		message_label.text = "Недостатньо коштів для найму працівника."
+		return
+	cash -= HIRING_COST
+	workers += 1
+	message_label.text = "Працівника найнято. Щоденна зарплата — $50."
+	_refresh()
+	_save_game()
 
 func _refresh_buttons() -> void:
 	for kind in building_buttons:
@@ -237,6 +290,9 @@ func _save_game() -> void:
 	config.set_value("company", "cash", cash)
 	config.set_value("company", "day", day)
 	config.set_value("company", "reputation", reputation)
+	config.set_value("company", "raw_materials", raw_materials)
+	config.set_value("company", "finished_goods", finished_goods)
+	config.set_value("company", "workers", workers)
 	config.set_value("world", "buildings", PackedStringArray(buildings))
 	var error := config.save(SAVE_PATH)
 	if error != OK and is_instance_valid(message_label):
@@ -250,6 +306,9 @@ func _load_game() -> void:
 	cash = int(config.get_value("company", "cash", cash))
 	day = int(config.get_value("company", "day", day))
 	reputation = int(config.get_value("company", "reputation", reputation))
+	raw_materials = int(config.get_value("company", "raw_materials", raw_materials))
+	finished_goods = int(config.get_value("company", "finished_goods", finished_goods))
+	workers = int(config.get_value("company", "workers", workers))
 	var saved: PackedStringArray = config.get_value("world", "buildings", PackedStringArray())
 	if saved.size() == PLOT_COUNT:
 		buildings = Array(saved)
