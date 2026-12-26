@@ -28,9 +28,8 @@ func _ready() -> void:
 	queue_redraw()
 
 func _process(delta: float) -> void:
-	if has_factory:
-		animation_clock += delta
-		queue_redraw()
+	animation_clock += delta
+	queue_redraw()
 
 func set_workforce(value: int) -> void:
 	workforce_count = maxi(0, value)
