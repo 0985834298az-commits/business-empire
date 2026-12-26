@@ -8,7 +8,8 @@ This is the native Godot 4 game project. The root-level web prototype remains se
 3. Run the project (F6/F5).
 
 ## Current playable slice
-- Isometric 6×6 land grid, tap a plot to select/build.
+- Isometric 6×6 city grid with paved perimeter streets, landscaping, street lamps and tap-to-build plots.
+- Building facades include windows and doors; factory chimneys animate smoke while operating.
 - Build shops, warehouses, factories and offices.
 - Buy 25 units of raw material for $500.
 - Hire workers for a $700 one-time fee and $50 daily wage.
@@ -24,7 +25,7 @@ This is the native Godot 4 game project. The root-level web prototype remains se
 - Starting cash: $10,000.
 
 ## Next milestones
-- Replace vector placeholder structures with illustrated isometric sprites.
+- Replace vector placeholder structures with illustrated isometric sprites and animated workers/vehicles.
 - Add supplier selection, purchase orders, delivery times and warehouse capacity.
 - Add machinery upgrades and production recipes.
 - Add responsive portrait/landscape mobile UI and touch camera controls.
