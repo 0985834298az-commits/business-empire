@@ -20,6 +20,7 @@ var pointer_moved := false
 var active_touch := false
 var animation_clock := 0.0
 var has_factory := false
+var workforce_count := 0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -30,6 +31,10 @@ func _process(delta: float) -> void:
 	if has_factory:
 		animation_clock += delta
 		queue_redraw()
+
+func set_workforce(value: int) -> void:
+	workforce_count = maxi(0, value)
+	queue_redraw()
 
 func set_buildings(value: Array) -> void:
 	buildings = value.duplicate()
@@ -64,6 +69,7 @@ func _draw() -> void:
 	])
 	draw_colored_polygon(road, Color("#293746"))
 	draw_polyline(road + PackedVector2Array([road[0]]), Color("#647383"), 5.0, true)
+	_draw_delivery_van(city_center)
 	for row in range(ROWS):
 		for col in range(COLS):
 			var index := row * COLS + col
@@ -82,6 +88,8 @@ func _draw() -> void:
 				draw_polyline(diamond + PackedVector2Array([diamond[0]]), Color("#8bdcff"), 3.0, true)
 			if index < buildings.size() and buildings[index] != "":
 				_draw_building(c, str(buildings[index]))
+				if workforce_count > 0 and (str(buildings[index]) == "factory" or str(buildings[index]) == "shop"):
+					_draw_workers(c, index)
 			else:
 				_draw_greenery(c, index)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -90,6 +98,43 @@ func _draw() -> void:
 func _draw_camera_hint() -> void:
 	var font := ThemeDB.fallback_font
 	draw_string(font, Vector2(12, size.y - 14), "Перетягни карту · колесо / жест — масштаб", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#b7c9d9"))
+
+func _draw_delivery_van(center: Vector2) -> void:
+	# A small delivery van follows the outer street loop.
+	var path := [
+		center + Vector2(0, -178),
+		center + Vector2(326, 0),
+		center + Vector2(0, 356),
+		center + Vector2(-326, 0)
+	]
+	var progress := fmod(animation_clock * 0.12, 4.0)
+	var segment := int(progress)
+	var blend := progress - float(segment)
+	var from_point: Vector2 = path[segment]
+	var to_point: Vector2 = path[(segment + 1) % path.size()]
+	var van_position := from_point.lerp(to_point, blend)
+	var direction := (to_point - from_point).normalized()
+	var side := Vector2(-direction.y, direction.x)
+	draw_colored_polygon(PackedVector2Array([
+		van_position - direction * 9.0 - side * 5.0,
+		van_position + direction * 8.0 - side * 5.0,
+		van_position + direction * 8.0 + side * 5.0,
+		van_position - direction * 9.0 + side * 5.0
+	]), Color("#e9bd65"))
+	draw_circle(van_position - direction * 5.0 + side * 5.0, 2.0, Color("#182433"))
+	draw_circle(van_position + direction * 5.0 + side * 5.0, 2.0, Color("#182433"))
+
+func _draw_workers(c: Vector2, index: int) -> void:
+	var count := mini(workforce_count, 3)
+	for worker_index in range(count):
+		var phase := animation_clock * 4.0 + float(index * 2 + worker_index)
+		var bob := sin(phase) * 1.5
+		var worker_position := c + Vector2(-30.0 + float(worker_index) * 9.0, 5.0 + bob)
+		draw_line(worker_position, worker_position + Vector2(0, 6), Color("#24384b"), 2.0)
+		draw_line(worker_position, worker_position + Vector2(-3, 9), Color("#24384b"), 1.5)
+		draw_line(worker_position, worker_position + Vector2(3, 9), Color("#24384b"), 1.5)
+		draw_circle(worker_position + Vector2(0, -3), 2.5, Color("#f0c49a"))
+		draw_line(worker_position + Vector2(-2, 2), worker_position + Vector2(3, 4), Color("#d18b4e"), 2.0)
 
 func _draw_greenery(c: Vector2, index: int) -> void:
 	# Small deterministic landscaping keeps vacant plots from looking empty.
