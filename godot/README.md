@@ -11,7 +11,8 @@ This is the native Godot 4 game project. The root-level web prototype remains se
 - Isometric 6×6 city grid with paved perimeter streets, landscaping, street lamps and tap-to-build plots.
 - Building facades include windows and doors; factory chimneys animate smoke while operating.
 - Build shops, warehouses, factories and offices.
-- Buy 25 units of raw material for $500.
+- Order 25 units of raw material from a supplier for $450; delivery arrives after two in-game days.
+- Base storage holds 25 raw-material units; each warehouse adds 50 units of capacity. One supplier order can be in transit at a time.
 - Hire workers for a $700 one-time fee and $50 daily wage.
 - Factories consume raw materials and create finished goods.
 - Shops sell finished goods; revenue is based on units sold.
@@ -26,7 +27,7 @@ This is the native Godot 4 game project. The root-level web prototype remains se
 
 ## Next milestones
 - Replace vector placeholder structures with illustrated isometric sprites and animated workers/vehicles.
-- Add supplier selection, purchase orders, delivery times and warehouse capacity.
+- Add multiple suppliers, supplier reliability, shipment tracking and trade routes.
 - Add machinery upgrades and production recipes.
 - Add responsive portrait/landscape mobile UI and touch camera controls.
 - Add country markets, taxation, trade and export systems.
