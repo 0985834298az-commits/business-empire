@@ -30,12 +30,17 @@ var assets_label: Label
 var message_label: Label
 var company_label: Label
 var building_buttons: Dictionary = {}
+var stats_container: HBoxContainer
+var side_panel: PanelContainer
+var root_container: VBoxContainer
 
 func _ready() -> void:
 	buildings.resize(PLOT_COUNT)
 	buildings.fill("")
 	_load_game()
 	_build_interface()
+	get_viewport().size_changed.connect(_adapt_layout)
+	_adapt_layout()
 	_refresh()
 
 func _build_interface() -> void:
@@ -44,6 +49,7 @@ func _build_interface() -> void:
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(background)
 	var root := VBoxContainer.new()
+	root_container = root
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_theme_constant_override("separation", 10)
 	root.add_theme_constant_override("margin_left", 18)
@@ -62,6 +68,7 @@ func _build_interface() -> void:
 	day_label = _label(str(day), 22, Color("#ffffff"))
 	header.add_child(day_label)
 	var stats := HBoxContainer.new()
+	stats_container = stats
 	stats.add_theme_constant_override("separation", 10)
 	root.add_child(stats)
 	cash_label = _stat_card(stats, "КАПІТАЛ", "$10,000", Color("#50dda8"))
@@ -79,6 +86,7 @@ func _build_interface() -> void:
 	world_view.plot_selected.connect(_on_plot_selected)
 	body.add_child(world_view)
 	var side := PanelContainer.new()
+	side_panel = side
 	side.custom_minimum_size = Vector2(300, 0)
 	body.add_child(side)
 	var side_box := VBoxContainer.new()
@@ -124,8 +132,29 @@ func _build_interface() -> void:
 	var save_button := Button.new()
 	save_button.text = "ЗБЕРЕГТИ ГРУ"
 	save_button.custom_minimum_size = Vector2(0, 42)
-	save_button.pressed.connect(_save_game)
+	save_button.pressed.connect(_on_save_pressed)
 	side_box.add_child(save_button)
+
+
+func _adapt_layout() -> void:
+	var viewport_size := get_viewport_rect().size
+	var compact := viewport_size.x < 1050.0 or viewport_size.y < 650.0
+	if is_instance_valid(side_panel):
+		side_panel.custom_minimum_size.x = 235.0 if compact else 300.0
+	if is_instance_valid(world_view):
+		world_view.custom_minimum_size = Vector2(360, 250) if compact else Vector2(560, 430)
+	if is_instance_valid(root_container):
+		root_container.add_theme_constant_override("separation", 6 if compact else 10)
+		root_container.add_theme_constant_override("margin_left", 8 if compact else 18)
+		root_container.add_theme_constant_override("margin_right", 8 if compact else 18)
+		root_container.add_theme_constant_override("margin_top", 6 if compact else 14)
+		root_container.add_theme_constant_override("margin_bottom", 6 if compact else 14)
+	if is_instance_valid(stats_container):
+		stats_container.add_theme_constant_override("separation", 4 if compact else 10)
+	if is_instance_valid(company_label):
+		company_label.add_theme_font_size_override("font_size", 18 if compact else 25)
+	if is_instance_valid(message_label):
+		message_label.add_theme_font_size_override("font_size", 11 if compact else 13)
 
 func _label(text: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
@@ -289,6 +318,11 @@ func _money(value: int) -> String:
 		if counter % 3 == 0 and i > 0:
 			output = "," + output
 	return output
+
+func _on_save_pressed() -> void:
+	_save_game()
+	if is_instance_valid(message_label):
+		message_label.text = "Гру збережено на цьому пристрої."
 
 func _save_game() -> void:
 	var config := ConfigFile.new()
