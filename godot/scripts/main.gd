@@ -1,0 +1,259 @@
+extends Control
+
+const WorldViewScript = preload("res://scripts/world_view.gd")
+const SAVE_PATH := "user://business_empire_save.cfg"
+const PLOT_COUNT := 36
+const BUILDINGS := {
+	"shop": {"title": "Магазин", "cost": 1500, "income": 280, "expense": 70},
+	"warehouse": {"title": "Склад", "cost": 1000, "income": 0, "expense": 25},
+	"factory": {"title": "Фабрика", "cost": 4200, "income": 760, "expense": 310},
+	"office": {"title": "Офіс", "cost": 2400, "income": 150, "expense": 135}
+}
+
+var cash: int = 10000
+var day: int = 1
+var reputation: int = 10
+var company_name := "Northstar Group"
+var selected_kind := "shop"
+var selected_plot: int = -1
+var buildings: Array = []
+var world_view: Control
+var cash_label: Label
+var day_label: Label
+var reputation_label: Label
+var stock_label: Label
+var message_label: Label
+var company_label: Label
+var building_buttons: Dictionary = {}
+
+func _ready() -> void:
+	buildings.resize(PLOT_COUNT)
+	buildings.fill("")
+	_load_game()
+	_build_interface()
+	_refresh()
+
+func _build_interface() -> void:
+	var background := ColorRect.new()
+	background.color = Color("#0b1422")
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(background)
+	var root := VBoxContainer.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_theme_constant_override("separation", 10)
+	root.add_theme_constant_override("margin_left", 18)
+	root.add_theme_constant_override("margin_right", 18)
+	root.add_theme_constant_override("margin_top", 14)
+	root.add_theme_constant_override("margin_bottom", 14)
+	add_child(root)
+	var header := HBoxContainer.new()
+	root.add_child(header)
+	company_label = _label("BUSINESS EMPIRE  ·  " + company_name, 25, Color("#eff6ff"))
+	header.add_child(company_label)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(spacer)
+	header.add_child(_label("ІГРОВИЙ ДЕНЬ", 13, Color("#9fb1c7")))
+	day_label = _label(str(day), 22, Color("#ffffff"))
+	header.add_child(day_label)
+	var stats := HBoxContainer.new()
+	stats.add_theme_constant_override("separation", 10)
+	root.add_child(stats)
+	cash_label = _stat_card(stats, "КАПІТАЛ", "$10,000", Color("#50dda8"))
+	stock_label = _stat_card(stats, "ПІДПРИЄМСТВА", "0", Color("#e9f1fa"))
+	reputation_label = _stat_card(stats, "РЕПУТАЦІЯ", "10 / 100", Color("#83b8ff"))
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 12)
+	root.add_child(body)
+	world_view = WorldViewScript.new()
+	world_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	world_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	world_view.plot_selected.connect(_on_plot_selected)
+	body.add_child(world_view)
+	var side := PanelContainer.new()
+	side.custom_minimum_size = Vector2(300, 0)
+	body.add_child(side)
+	var side_box := VBoxContainer.new()
+	side_box.add_theme_constant_override("separation", 9)
+	side.add_child(side_box)
+	side_box.add_child(_label("БУДІВНИЦТВО", 19, Color("#ffffff")))
+	side_box.add_child(_label("Обери споруду, потім вільну ділянку.", 13, Color("#a9b9ca")))
+	for kind in ["shop", "warehouse", "factory", "office"]:
+		var data: Dictionary = BUILDINGS[kind]
+		var button := Button.new()
+		button.text = "%s  ·  $%s" % [data.title, _money(data.cost)]
+		button.custom_minimum_size = Vector2(0, 48)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.pressed.connect(_on_building_chosen.bind(kind))
+		side_box.add_child(button)
+		building_buttons[kind] = button
+	side_box.add_child(HSeparator.new())
+	message_label = _label("Обрано: Магазин. Натисни на вільну клітинку.", 13, Color("#b9c9da"))
+	message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	side_box.add_child(message_label)
+	var fill := Control.new()
+	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side_box.add_child(fill)
+	var finish := Button.new()
+	finish.text = "▶  ЗАВЕРШИТИ ДЕНЬ"
+	finish.custom_minimum_size = Vector2(0, 54)
+	finish.add_theme_color_override("font_color", Color.WHITE)
+	finish.add_theme_stylebox_override("normal", _button_style(Color("#13865e")))
+	finish.add_theme_stylebox_override("hover", _button_style(Color("#19a873")))
+	finish.pressed.connect(_finish_day)
+	side_box.add_child(finish)
+	var save_button := Button.new()
+	save_button.text = "ЗБЕРЕГТИ ГРУ"
+	save_button.custom_minimum_size = Vector2(0, 42)
+	save_button.pressed.connect(_save_game)
+	side_box.add_child(save_button)
+
+func _label(text: String, font_size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	return label
+
+func _stat_card(parent: HBoxContainer, title: String, value: String, value_color: Color) -> Label:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.add_theme_stylebox_override("panel", _panel_style())
+	parent.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	panel.add_child(box)
+	box.add_child(_label(title, 11, Color("#9fb1c7")))
+	var value_label := _label(value, 21, value_color)
+	box.add_child(value_label)
+	return value_label
+
+func _panel_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#14253a")
+	style.border_color = Color("#304761")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(12)
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	style.content_margin_top = 7
+	style.content_margin_bottom = 7
+	return style
+
+func _button_style(color: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.set_corner_radius_all(9)
+	style.content_margin_left = 8
+	style.content_margin_right = 8
+	return style
+
+func _on_building_chosen(kind: String) -> void:
+	selected_kind = kind
+	var data: Dictionary = BUILDINGS[kind]
+	message_label.text = "Обрано: %s. Вартість $%s. Тепер натисни на вільну ділянку." % [data.title, _money(data.cost)]
+	_refresh_buttons()
+
+func _on_plot_selected(index: int) -> void:
+	selected_plot = index
+	if buildings[index] != "":
+		message_label.text = "Ця ділянка вже зайнята. Обери іншу."
+		return
+	if selected_kind == "":
+		message_label.text = "Спочатку обери споруду праворуч."
+		return
+	var data: Dictionary = BUILDINGS[selected_kind]
+	var cost: int = data.cost
+	if cash < cost:
+		message_label.text = "Недостатньо коштів для будівництва."
+		return
+	cash -= cost
+	buildings[index] = selected_kind
+	message_label.text = "Побудовано: %s. Обери наступну споруду або заверши день." % data.title
+	_update_world()
+	_refresh()
+	_save_game()
+
+func _finish_day() -> void:
+	var income := 0
+	var expenses := 0
+	for kind in buildings:
+		if kind == "":
+			continue
+		var data: Dictionary = BUILDINGS[kind]
+		income += int(data.income)
+		expenses += int(data.expense)
+	var result := income - expenses
+	cash += result
+	day += 1
+	if result > 0:
+		reputation = mini(100, reputation + 1)
+	elif result < 0:
+		reputation = maxi(0, reputation - 1)
+	_refresh()
+	_save_game()
+	message_label.text = "День завершено. Дохід $%s · витрати $%s · результат %s$%s." % [_money(income), _money(expenses), "+" if result >= 0 else "-", _money(absi(result))]
+
+func _refresh() -> void:
+	cash_label.text = "$" + _money(cash)
+	day_label.text = str(day)
+	reputation_label.text = "%d / 100" % reputation
+	stock_label.text = "%d" % _building_count()
+	_update_world()
+	_refresh_buttons()
+
+func _refresh_buttons() -> void:
+	for kind in building_buttons:
+		var button: Button = building_buttons[kind]
+		var data: Dictionary = BUILDINGS[kind]
+		button.disabled = cash < int(data.cost)
+
+func _update_world() -> void:
+	if is_instance_valid(world_view):
+		world_view.set_buildings(buildings)
+
+func _building_count() -> int:
+	var count := 0
+	for kind in buildings:
+		if kind != "":
+			count += 1
+	return count
+
+func _money(value: int) -> String:
+	var raw := str(value)
+	var output := ""
+	var counter := 0
+	for i in range(raw.length() - 1, -1, -1):
+		output = raw[i] + output
+		counter += 1
+		if counter % 3 == 0 and i > 0:
+			output = "," + output
+	return output
+
+func _save_game() -> void:
+	var config := ConfigFile.new()
+	config.set_value("company", "name", company_name)
+	config.set_value("company", "cash", cash)
+	config.set_value("company", "day", day)
+	config.set_value("company", "reputation", reputation)
+	config.set_value("world", "buildings", PackedStringArray(buildings))
+	var error := config.save(SAVE_PATH)
+	if error != OK and is_instance_valid(message_label):
+		message_label.text = "Не вдалося зберегти гру. Код помилки: %s" % error
+
+func _load_game() -> void:
+	var config := ConfigFile.new()
+	if config.load(SAVE_PATH) != OK:
+		return
+	company_name = str(config.get_value("company", "name", company_name))
+	cash = int(config.get_value("company", "cash", cash))
+	day = int(config.get_value("company", "day", day))
+	reputation = int(config.get_value("company", "reputation", reputation))
+	var saved: PackedStringArray = config.get_value("world", "buildings", PackedStringArray())
+	if saved.size() == PLOT_COUNT:
+		buildings = Array(saved)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_save_game()
