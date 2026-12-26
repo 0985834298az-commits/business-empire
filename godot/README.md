@@ -1,20 +1,34 @@
-# BUSINESS EMPIRE — Godot prototype
+# BUSINESS EMPIRE — Godot 4 prototype
 
-This is the first native Godot 4 project for BUSINESS EMPIRE. The existing root-level web prototype remains unchanged.
+This is the native Godot 4 game project. The root-level web prototype remains separate.
 
-## Open
-1. Install Godot 4.x from https://godotengine.org/download/
-2. Import this folder (godot/project.godot) as a project.
-3. Press F6/F5 to run the scene/project.
+## Open locally
+1. Install Godot 4.x: https://godotengine.org/download/
+2. Import `godot/project.godot` in Godot Project Manager.
+3. Run the project (F6/F5).
 
-## Prototype slice
-- Isometric 6×6 plot grid rendered in 2D.
-- Tap a free plot to build a shop, warehouse, factory, or office.
-- One day per turn; buildings generate income and operating costs.
-- Cash, day, reputation and building layout save locally with ConfigFile.
+## Current playable slice
+- Isometric 6×6 land grid, tap a plot to select/build.
+- Build shops, warehouses, factories and offices.
+- Buy 25 units of raw material for $500.
+- Hire workers for a $700 one-time fee and $50 daily wage.
+- Factories consume raw materials and create finished goods.
+- Shops sell finished goods; revenue is based on units sold.
+- Daily turn advances cash, operating costs and reputation.
+- Cash, inventory, staff, day and buildings persist locally using ConfigFile.
 
-## Current limitations
-This is an early gameplay slice. Art is placeholder vector drawing; production chains, staffing, suppliers, country markets, localization, audio, touch-optimized responsive layouts and iOS export are future milestones.
+## Current balancing rules (prototype values)
+- Factory capacity: 5 units/day plus 2 per worker, per factory.
+- Shop sales capacity: 8 units/day plus 1 per worker, per shop.
+- Selling price: $75/unit.
+- Starting cash: $10,000.
 
-## iPhone
-A signed iOS build requires Godot export templates and Apple's Xcode/signing workflow. The project is designed for landscape orientation and will be tuned on real-device builds.
+## Next milestones
+- Replace vector placeholder structures with illustrated isometric sprites.
+- Add supplier selection, purchase orders, delivery times and warehouse capacity.
+- Add machinery upgrades and production recipes.
+- Add responsive portrait/landscape mobile UI and touch camera controls.
+- Add country markets, taxation, trade and export systems.
+
+## iOS
+An installable signed iOS app requires Godot export templates and Apple's Xcode/signing workflow. The project is currently a source prototype, not an App Store build.
