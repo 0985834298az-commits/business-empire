@@ -18,14 +18,22 @@ var last_pointer := Vector2.ZERO
 var pointer_down := false
 var pointer_moved := false
 var active_touch := false
+var animation_clock := 0.0
+var has_factory := false
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	custom_minimum_size = Vector2(560, 430)
 	queue_redraw()
 
+func _process(delta: float) -> void:
+	if has_factory:
+		animation_clock += delta
+		queue_redraw()
+
 func set_buildings(value: Array) -> void:
 	buildings = value.duplicate()
+	has_factory = buildings.has("factory")
 	queue_redraw()
 
 func _origin() -> Vector2:
@@ -47,6 +55,15 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#101d2e"), true)
 	draw_circle(Vector2(size.x * 0.5, size.y * 0.46), minf(size.x, size.y) * 0.39, Color("#14263a"))
 	draw_set_transform(_screen_center() - Vector2(size.x * 0.5, 42.0) * zoom_level, 0.0, Vector2.ONE * zoom_level)
+	var city_center := Vector2(size.x * 0.5, 42.0)
+	var road := PackedVector2Array([
+		city_center + Vector2(0, -178),
+		city_center + Vector2(326, 0),
+		city_center + Vector2(0, 356),
+		city_center + Vector2(-326, 0)
+	])
+	draw_colored_polygon(road, Color("#293746"))
+	draw_polyline(road + PackedVector2Array([road[0]]), Color("#647383"), 5.0, true)
 	for row in range(ROWS):
 		for col in range(COLS):
 			var index := row * COLS + col
@@ -65,12 +82,26 @@ func _draw() -> void:
 				draw_polyline(diamond + PackedVector2Array([diamond[0]]), Color("#8bdcff"), 3.0, true)
 			if index < buildings.size() and buildings[index] != "":
 				_draw_building(c, str(buildings[index]))
+			else:
+				_draw_greenery(c, index)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_camera_hint()
 
 func _draw_camera_hint() -> void:
 	var font := ThemeDB.fallback_font
 	draw_string(font, Vector2(12, size.y - 14), "Перетягни карту · колесо / жест — масштаб", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#b7c9d9"))
+
+func _draw_greenery(c: Vector2, index: int) -> void:
+	# Small deterministic landscaping keeps vacant plots from looking empty.
+	var bush_offset := Vector2(25 if index % 2 == 0 else -25, 5)
+	var bush_color := Color("#39744f") if index % 3 == 0 else Color("#477f54")
+	draw_circle(c + bush_offset, 5.5, Color("#254a37"))
+	draw_circle(c + bush_offset + Vector2(-3, -3), 4.5, bush_color)
+	draw_circle(c + bush_offset + Vector2(3, -2), 4.0, bush_color.lightened(0.12))
+	if index % 7 == 0:
+		var lamp := c + Vector2(-27, -5)
+		draw_line(lamp, lamp + Vector2(0, -16), Color("#9ba9ad"), 2.0)
+		draw_circle(lamp + Vector2(0, -18), 3.0, Color("#f4d88a"))
 
 func _draw_building(c: Vector2, kind: String) -> void:
 	draw_colored_polygon(PackedVector2Array([
@@ -100,7 +131,19 @@ func _draw_building(c: Vector2, kind: String) -> void:
 	draw_colored_polygon(PackedVector2Array([top, left, front, right]), roof)
 	draw_line(top, left, Color("#f4e4cf"), 1.5)
 	draw_line(top, right, Color("#f4e4cf"), 1.5)
+	# Front facade details: illuminated windows and a visible entrance.
+	draw_rect(Rect2(c + Vector2(-14, -9), Vector2(6, 7)), Color("#f7d98b"))
+	draw_rect(Rect2(c + Vector2(7, -9), Vector2(6, 7)), Color("#f7d98b"))
+	draw_rect(Rect2(c + Vector2(-3, -2), Vector2(7, 13)), Color("#755640"))
 	draw_string(ThemeDB.fallback_font, c + Vector2(-17, -3), label, HORIZONTAL_ALIGNMENT_CENTER, 34, 9, Color("#182536"))
+	if kind == "factory":
+		var chimney := c + Vector2(15, -42)
+		draw_rect(Rect2(chimney, Vector2(7, 20)), Color("#596b7a"))
+		draw_rect(Rect2(chimney + Vector2(-2, -2), Vector2(11, 4)), Color("#3e5263"))
+		for puff in range(3):
+			var phase := animation_clock * 1.5 + float(puff) * 1.7
+			var smoke_pos := chimney + Vector2(4 + sin(phase) * 5.0, -8.0 - float(puff) * 10.0 - fmod(animation_clock * 9.0 + float(puff) * 8.0, 12.0))
+			draw_circle(smoke_pos, 3.5 + float(puff), Color(0.78, 0.84, 0.88, 0.38 - float(puff) * 0.08))
 
 func _select_plot_at(screen_point: Vector2) -> void:
 	var point := _screen_to_world(screen_point)
