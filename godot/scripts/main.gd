@@ -804,6 +804,10 @@ func _season_profile() -> Dictionary:
 	]
 	return seasons[season_index]
 
+func _product_quality_score() -> int:
+	var line_level := int(recipe_upgrade_levels.get(selected_recipe, 0))
+	return clampi(int(round(70.0 + (raw_material_quality - 1.0) * 45.0 + line_level * 5.0)), 40, 100)
+
 func _simulate_city_branch_sales(branch: Dictionary) -> int:
 	var sales_capacity := 8 + int(branch.get("workers", 0)) + sales_managers * 2
 	var price_factor := clampf(1.2 - float(player_price - market_price) / 100.0, 0.30, 1.20)
@@ -813,7 +817,9 @@ func _simulate_city_branch_sales(branch: Dictionary) -> int:
 	var reputation_factor := clampf(0.90 + float(reputation) / 500.0, 0.90, 1.10)
 	var customer_satisfaction := int(branch.get("customer_satisfaction", 65))
 	var loyalty_factor := clampf(0.80 + float(customer_satisfaction) / 250.0, 0.85, 1.20)
-	var effective_sales := int(floor(float(sales_capacity) * price_factor * demand_factor * competitive_factor * reputation_factor * loyalty_factor))
+	var product_quality := _product_quality_score()
+	var quality_factor := clampf(0.90 + float(product_quality - 70) / 300.0, 0.80, 1.10)
+	var effective_sales := int(floor(float(sales_capacity) * price_factor * demand_factor * competitive_factor * reputation_factor * loyalty_factor * quality_factor))
 	var available_stock := int(branch.get("stock", 0))
 	var city_sold := mini(available_stock, effective_sales)
 	# Customers reward fair prices and reliable stock; shortages and excessive prices erode loyalty.
@@ -823,6 +829,10 @@ func _simulate_city_branch_sales(branch: Dictionary) -> int:
 	elif player_price >= market_price + 12:
 		satisfaction_change -= 3
 	else:
+		satisfaction_change -= 1
+	if product_quality >= 85:
+		satisfaction_change += 1
+	elif product_quality < 55:
 		satisfaction_change -= 1
 	if available_stock >= effective_sales and effective_sales > 0:
 		satisfaction_change += 1
@@ -1060,7 +1070,7 @@ func _refresh() -> void:
 		var recipe_info: Dictionary = PRODUCT_RECIPES[selected_recipe]
 		var unit_cost := int(recipe_info.materials) * int(round(raw_material_unit_cost)) + int(recipe_info.processing_cost)
 		var unit_margin := player_price - unit_cost
-		production_status_label.text = "%s · %d сировини/партію · собівартість ~$%d/од. · маржа %s$%d · фабрика %d · лінія %d/3 · сьогодні %d од." % [brand_name, int(recipe_info.materials), unit_cost, "+" if unit_margin >= 0 else "-", absi(unit_margin), factory_upgrade_level, int(recipe_upgrade_levels.get(selected_recipe, 0)), production_today]
+		production_status_label.text = "%s · якість %d/100 · %d сировини/партію · собівартість ~$%d/од. · маржа %s$%d · фабрика %d · лінія %d/3 · сьогодні %d од." % [brand_name, _product_quality_score(), int(recipe_info.materials), unit_cost, "+" if unit_margin >= 0 else "-", absi(unit_margin), factory_upgrade_level, int(recipe_upgrade_levels.get(selected_recipe, 0)), production_today]
 	if is_instance_valid(city_option):
 		for i in range(CITY_MARKETS.size()):
 			if city_option.get_item_text(i).begins_with(selected_market + " ·"):
