@@ -96,6 +96,7 @@ var china_import_status_label: Label
 var china_supplier_option: OptionButton
 var recipe_option: OptionButton
 var production_status_label: Label
+var brand_name_input: LineEdit
 var message_label: Label
 var company_label: Label
 var building_buttons: Dictionary = {}
@@ -244,6 +245,16 @@ func _build_interface() -> void:
 	side_box.add_child(HSeparator.new())
 	side_box.add_child(HSeparator.new())
 	side_box.add_child(_label("ВИРОБНИЦТВО ТА БРЕНД", 14, Color("#ffffff")))
+	brand_name_input = LineEdit.new()
+	brand_name_input.text = brand_name
+	brand_name_input.placeholder_text = "Назва власного бренду"
+	brand_name_input.custom_minimum_size = Vector2(0, 38)
+	side_box.add_child(brand_name_input)
+	var apply_brand_button := Button.new()
+	apply_brand_button.text = "Зберегти назву бренду"
+	apply_brand_button.custom_minimum_size = Vector2(0, 36)
+	apply_brand_button.pressed.connect(_apply_brand_name)
+	side_box.add_child(apply_brand_button)
 	recipe_option = OptionButton.new()
 	recipe_option.custom_minimum_size = Vector2(0, 38)
 	for recipe_id in PRODUCT_RECIPES.keys():
@@ -513,6 +524,18 @@ func _refresh() -> void:
 		delivery_label.text = "Немає"
 	_update_world()
 	_refresh_buttons()
+
+func _apply_brand_name() -> void:
+	var new_name := brand_name_input.text.strip_edges()
+	if new_name.is_empty():
+		message_label.text = "Введи назву бренду."
+		return
+	brand_name = new_name.left(28)
+	brand_name_input.text = brand_name
+	company_label.text = "BUSINESS EMPIRE  ·  " + company_name
+	message_label.text = "Назву бренду збережено: %s." % brand_name
+	_refresh()
+	_save_game()
 
 func _on_recipe_selected(index: int) -> void:
 	selected_recipe = str(PRODUCT_RECIPES.keys()[index])
