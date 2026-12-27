@@ -117,6 +117,7 @@ var loan_days_total: int = 0
 var brand_name := "Northstar Beauty"
 var rival_prices: Dictionary = {"CityMart": 72, "NovaTrade": 79, "MarketPro": 68}
 var rival_market_shares: Dictionary = {"CityMart": 24, "NovaTrade": 18, "MarketPro": 15}
+var rival_brand_strength: Dictionary = {"CityMart": 68, "NovaTrade": 76, "MarketPro": 62}
 var company_name := "Northstar Group"
 var selected_kind := "shop"
 var selected_plot: int = -1
@@ -815,11 +816,16 @@ func _simulate_city_branch_sales(branch: Dictionary) -> int:
 	var demand_factor := clampf(float(market_demand) / 70.0 * float(season.demand), 0.15, 1.35)
 	var competitive_factor := clampf(1.0 - float(player_price - _rival_average_price()) / 120.0, 0.45, 1.15)
 	var reputation_factor := clampf(0.90 + float(reputation) / 500.0, 0.90, 1.10)
+	var rival_brand_average := 0.0
+	for rival_name in RIVAL_NAMES:
+		rival_brand_average += float(rival_brand_strength.get(rival_name, 60))
+	rival_brand_average /= float(RIVAL_NAMES.size())
+	var brand_competition_factor := clampf(1.05 - rival_brand_average / 500.0, 0.82, 1.02)
 	var customer_satisfaction := int(branch.get("customer_satisfaction", 65))
 	var loyalty_factor := clampf(0.80 + float(customer_satisfaction) / 250.0, 0.85, 1.20)
 	var product_quality := _product_quality_score()
 	var quality_factor := clampf(0.90 + float(product_quality - 70) / 300.0, 0.80, 1.10)
-	var effective_sales := int(floor(float(sales_capacity) * price_factor * demand_factor * competitive_factor * reputation_factor * loyalty_factor * quality_factor))
+	var effective_sales := int(floor(float(sales_capacity) * price_factor * demand_factor * competitive_factor * reputation_factor * loyalty_factor * quality_factor * brand_competition_factor))
 	var available_stock := int(branch.get("stock", 0))
 	var city_sold := mini(available_stock, effective_sales)
 	# Customers reward fair prices and reliable stock; shortages and excessive prices erode loyalty.
@@ -1435,7 +1441,8 @@ func _store_selected_market_state() -> void:
 		"competition": market_competition,
 		"trend": market_trend,
 		"rival_prices": rival_prices.duplicate(true),
-		"rival_market_shares": rival_market_shares.duplicate(true)
+		"rival_market_shares": rival_market_shares.duplicate(true),
+		"rival_brand_strength": rival_brand_strength.duplicate(true)
 	}
 
 func _load_selected_market_state() -> void:
@@ -1455,6 +1462,7 @@ func _load_selected_market_state() -> void:
 	market_trend = str(state.get("trend", "стабільний"))
 	rival_prices = (state.get("rival_prices", {"CityMart": 72, "NovaTrade": 79, "MarketPro": 68}) as Dictionary).duplicate(true)
 	rival_market_shares = (state.get("rival_market_shares", {"CityMart": 24, "NovaTrade": 18, "MarketPro": 15}) as Dictionary).duplicate(true)
+	rival_brand_strength = (state.get("rival_brand_strength", {"CityMart": 68, "NovaTrade": 76, "MarketPro": 62}) as Dictionary).duplicate(true)
 	_store_selected_market_state()
 
 func _on_market_selected(index: int) -> void:
@@ -1549,7 +1557,7 @@ func _rival_average_price() -> float:
 func _rivals_summary() -> String:
 	var lines: Array[String] = []
 	for rival_name in RIVAL_NAMES:
-		lines.append("%s · $%d · %d%%" % [rival_name, int(rival_prices.get(rival_name, MARKET_BASE_PRICE)), int(rival_market_shares.get(rival_name, 0))])
+		lines.append("%s · $%d · частка %d%% · бренд %d/100" % [rival_name, int(rival_prices.get(rival_name, MARKET_BASE_PRICE)), int(rival_market_shares.get(rival_name, 0)), int(rival_brand_strength.get(rival_name, 60))])
 	return "\n".join(lines)
 
 func _update_rivals() -> void:
@@ -1561,8 +1569,13 @@ func _update_rivals() -> void:
 		elif market_demand < 30:
 			adjustment -= 1
 		rival_prices[rival_name] = clampi(current_price + adjustment, 35, 140)
+		var current_brand := int(rival_brand_strength.get(rival_name, 60))
+		var brand_change := randi_range(-1, 2)
+		if current_price <= market_price and market_demand >= 65:
+			brand_change += 1
+		rival_brand_strength[rival_name] = clampi(current_brand + brand_change, 35, 100)
 		var current_share := int(rival_market_shares.get(rival_name, 0))
-		var share_change := randi_range(-2, 2)
+		var share_change := randi_range(-2, 2) + int(round(float(current_brand - 60) / 20.0))
 		# Rivals gain share when their offer is meaningfully cheaper than ours.
 		if current_price + 5 < player_price:
 			share_change += 1
@@ -1806,6 +1819,7 @@ func _save_game() -> void:
 	config.set_value("production", "brand_name", brand_name)
 	config.set_value("market", "rival_prices", rival_prices)
 	config.set_value("market", "rival_market_shares", rival_market_shares)
+	config.set_value("market", "rival_brand_strength", rival_brand_strength)
 	_store_selected_market_state()
 	config.set_value("expansion", "market_states", market_states)
 	config.set_value("expansion", "city_branches", city_branches)
@@ -1896,6 +1910,7 @@ func _load_game() -> void:
 		selected_market = "Одеса"
 	rival_prices = config.get_value("market", "rival_prices", rival_prices)
 	rival_market_shares = config.get_value("market", "rival_market_shares", rival_market_shares)
+	rival_brand_strength = config.get_value("market", "rival_brand_strength", rival_brand_strength)
 	market_states = config.get_value("expansion", "market_states", {})
 	city_branches = config.get_value("expansion", "city_branches", {})
 	branch_shipment_destination = str(config.get_value("trade", "branch_shipment_destination", ""))
