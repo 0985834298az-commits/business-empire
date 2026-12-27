@@ -52,6 +52,7 @@ var auto_procurement_supplier := "regional"
 var auto_procurement_button: Button
 var pending_china_material_unit_cost: float = 0.0
 var finished_goods: int = 0
+var product_inventory: Dictionary = {"daily": 0, "premium": 0, "gift": 0}
 var workers: int = 0
 var technicians: int = 0
 var sales_managers: int = 0
@@ -858,7 +859,8 @@ func _simulate_city_branch_sales(branch: Dictionary) -> int:
 	var own_brand_factor := clampf(0.90 + float(brand_awareness) / 500.0, 0.90, 1.10)
 	var segment_factor := _customer_segment_fit(product_quality)
 	var effective_sales := int(floor(float(sales_capacity) * price_factor * demand_factor * competitive_factor * reputation_factor * loyalty_factor * quality_factor * brand_competition_factor * segment_factor * own_brand_factor))
-	var available_stock := int(branch.get("stock", 0))
+	var product_stock: Dictionary = (branch.get("product_stock", {"daily": int(branch.get("stock", 0)), "premium": 0, "gift": 0}) as Dictionary).duplicate(true)
+	var available_stock := int(product_stock.get(selected_recipe, 0))
 	var city_sold := mini(available_stock, effective_sales)
 	# Customers reward fair prices and reliable stock; shortages and excessive prices erode loyalty.
 	var satisfaction_change := 0
@@ -879,7 +881,9 @@ func _simulate_city_branch_sales(branch: Dictionary) -> int:
 	elif available_stock < effective_sales:
 		satisfaction_change -= 2
 	branch["customer_satisfaction"] = clampi(customer_satisfaction + satisfaction_change, 10, 100)
-	branch["stock"] = available_stock - city_sold
+	product_stock[selected_recipe] = available_stock - city_sold
+	branch["product_stock"] = product_stock
+	branch["stock"] = int(product_stock.get("daily", 0)) + int(product_stock.get("premium", 0)) + int(product_stock.get("gift", 0))
 	return city_sold
 
 func _simulate_retail_network() -> Dictionary:
@@ -964,6 +968,7 @@ func _finish_day() -> void:
 	production_today = produced
 	sales_today = sold
 	raw_materials -= completed_batches * material_per_batch
+	product_inventory[selected_recipe] = int(product_inventory.get(selected_recipe, 0)) + produced
 	finished_goods += produced
 	# Every open city branch trades during each in-game day.
 	if brand_campaign_days > 0:
@@ -1457,6 +1462,8 @@ func _open_city_branch() -> void:
 		return
 	cash -= BRANCH_COST
 	branch["open"] = true
+	if not branch.has("product_stock"):
+		branch["product_stock"] = {"daily": int(branch.get("stock", 0)), "premium": 0, "gift": 0}
 	city_branches[selected_market] = branch
 	message_label.text = "Відкрито магазин у місті %s! Щоденне утримання $100." % selected_market
 	_refresh()
@@ -1467,15 +1474,21 @@ func _stock_city_branch() -> void:
 	if not bool(branch.get("open", false)):
 		message_label.text = "Спочатку відкрий магазин у цьому місті."
 		return
+	if not branch.has("product_stock"):
+		branch["product_stock"] = {"daily": int(branch.get("stock", 0)), "premium": 0, "gift": 0}
 	const STOCK_UNITS := 10
-	if finished_goods < STOCK_UNITS:
-		message_label.text = "Для поповнення потрібно 10 одиниць готового товару."
+	if int(product_inventory.get(selected_recipe, 0)) < STOCK_UNITS:
+		message_label.text = "На центральному складі недостатньо обраного продукту. Потрібно 10 одиниць."
 		return
 	var reserved_units := branch_shipment_units if branch_shipment_units > 0 and branch_shipment_destination == selected_market else 0
+	var product_stock: Dictionary = (branch.get("product_stock", {"daily": int(branch.get("stock", 0)), "premium": 0, "gift": 0}) as Dictionary).duplicate(true)
 	if int(branch.get("stock", 0)) + reserved_units + STOCK_UNITS > 50:
 		message_label.text = "З урахуванням товару в дорозі місткість магазину обмежена 50 одиницями."
 		return
+	product_inventory[selected_recipe] = int(product_inventory.get(selected_recipe, 0)) - STOCK_UNITS
 	finished_goods -= STOCK_UNITS
+	product_stock[selected_recipe] = int(product_stock.get(selected_recipe, 0)) + STOCK_UNITS
+	branch["product_stock"] = product_stock
 	branch["stock"] = int(branch.get("stock", 0)) + STOCK_UNITS
 	city_branches[selected_market] = branch
 	message_label.text = "До магазину в %s доставлено 10 одиниць товару." % selected_market
@@ -1724,10 +1737,15 @@ func _process_branch_auto_restock() -> void:
 		if not bool(branch.get("open", false)):
 			continue
 		var stock := int(branch.get("stock", 0))
-		if stock > 10 or finished_goods < 10 or stock + 10 > 50:
+		var product_stock: Dictionary = (branch.get("product_stock", {"daily": stock, "premium": 0, "gift": 0}) as Dictionary).duplicate(true)
+		var selected_stock := int(product_stock.get(selected_recipe, 0))
+		if selected_stock > 10 or int(product_inventory.get(selected_recipe, 0)) < 10 or stock + 10 > 50:
 			continue
+		product_stock[selected_recipe] = selected_stock + 10
+		branch["product_stock"] = product_stock
 		branch["stock"] = stock + 10
 		city_branches[city_name] = branch
+		product_inventory[selected_recipe] = int(product_inventory.get(selected_recipe, 0)) - 10
 		finished_goods -= 10
 
 func _order_materials(supplier_id: String) -> void:
@@ -1842,6 +1860,7 @@ func _save_game() -> void:
 	config.set_value("production", "auto_procurement_enabled", auto_procurement_enabled)
 	config.set_value("production", "auto_procurement_supplier", auto_procurement_supplier)
 	config.set_value("company", "finished_goods", finished_goods)
+	config.set_value("production", "product_inventory", product_inventory)
 	config.set_value("company", "workers", workers)
 	config.set_value("company", "technicians", technicians)
 	config.set_value("company", "sales_managers", sales_managers)
@@ -1928,6 +1947,10 @@ func _load_game() -> void:
 	if not SUPPLIERS.has(auto_procurement_supplier):
 		auto_procurement_supplier = "regional"
 	finished_goods = int(config.get_value("company", "finished_goods", finished_goods))
+	product_inventory = config.get_value("production", "product_inventory", {"daily": finished_goods, "premium": 0, "gift": 0})
+	for recipe_id in PRODUCT_RECIPES.keys():
+		product_inventory[recipe_id] = maxi(0, int(product_inventory.get(recipe_id, 0)))
+	finished_goods = int(product_inventory.get("daily", 0)) + int(product_inventory.get("premium", 0)) + int(product_inventory.get("gift", 0))
 	workers = int(config.get_value("company", "workers", workers))
 	technicians = maxi(0, int(config.get_value("company", "technicians", 0)))
 	sales_managers = maxi(0, int(config.get_value("company", "sales_managers", 0)))
