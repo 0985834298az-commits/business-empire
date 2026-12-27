@@ -625,7 +625,7 @@ func _refresh() -> void:
 	reputation_label.text = "%d / 100" % reputation
 	market_label.text = "$%d · %d%%" % [market_price, market_demand]
 	if is_instance_valid(finance_report_label):
-		finance_report_label.text = "Останній день: виручка $%s · податки $%s · витрати $%s · чистий результат %s$%s\\nЗа весь час: виручка $%s · податки $%s · витрати $%s · результат %s$%s" % [_money(last_day_gross_revenue), _money(last_day_tax), _money(last_day_expenses), "+" if last_day_profit >= 0 else "-", _money(absi(last_day_profit)), _money(lifetime_revenue), _money(lifetime_tax), _money(lifetime_expenses), "+" if lifetime_profit >= 0 else "-", _money(absi(lifetime_profit))]
+		finance_report_label.text = "Останній день: виручка $%s · податки $%s · витрати $%s · чистий результат %s$%s\nЗа весь час: виручка $%s · податки $%s · витрати $%s · результат %s$%s" % [_money(last_day_gross_revenue), _money(last_day_tax), _money(last_day_expenses), "+" if last_day_profit >= 0 else "-", _money(absi(last_day_profit)), _money(lifetime_revenue), _money(lifetime_tax), _money(lifetime_expenses), "+" if lifetime_profit >= 0 else "-", _money(absi(lifetime_profit))]
 	if is_instance_valid(city_status_label):
 		var city_data: Dictionary = CITY_MARKETS[selected_market]
 		city_status_label.text = "%s · податок %d%% · попит %d%%" % [city_data.country, market_tax_rate, market_demand]
