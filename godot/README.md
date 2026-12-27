@@ -55,3 +55,8 @@ Each unlocked city now retains its own market price, demand, competition pressur
 ### Mobile layout
 
 The Godot interface switches to a portrait-first vertical layout on tall/narrow screens. The isometric map stays above the management controls, the controls are vertically scrollable, and the business indicators reflow into a compact two-column grid. Landscape screens retain the side-by-side map and control panel.
+
+
+### City retail branches
+
+Build at least one shop on the isometric map to unlock branch expansion. Open a store in each unlocked city for $2,500; each branch has its own stock (capacity 50 units), up to five local sales staff, and daily operating costs. Transfer goods from the central finished-goods inventory in batches of 10. Branches sell only from their own inventory, and their stock and staffing persist independently by city.
