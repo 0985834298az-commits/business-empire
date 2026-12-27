@@ -573,14 +573,24 @@ func _show_start_screen() -> void:
 	continue_button.text = "ПРОДОВЖИТИ ГРУ"
 	continue_button.custom_minimum_size = Vector2(0, 48)
 	continue_button.disabled = not FileAccess.file_exists(SAVE_PATH)
+	continue_button.focus_mode = Control.FOCUS_NONE
 	continue_button.pressed.connect(_continue_game)
+	continue_button.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventScreenTouch and event.pressed:
+			_continue_game()
+	)
 	content.add_child(continue_button)
 	var new_button := Button.new()
 	new_button.text = "СТВОРИТИ НОВУ КОМПАНІЮ"
 	new_button.custom_minimum_size = Vector2(0, 48)
 	new_button.add_theme_stylebox_override("normal", _button_style(Color("#13865e")))
 	new_button.add_theme_stylebox_override("hover", _button_style(Color("#19a873")))
+	new_button.focus_mode = Control.FOCUS_NONE
 	new_button.pressed.connect(_request_new_company)
+	new_button.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventScreenTouch and event.pressed:
+			_request_new_company()
+	)
 	content.add_child(new_button)
 	var footnote := _label("Автозбереження прогресу на цьому пристрої", 10, Color("#8194aa"))
 	footnote.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
