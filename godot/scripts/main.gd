@@ -85,6 +85,15 @@ var raw_material_quality: float = 1.0
 var selected_recipe := "daily"
 var factory_upgrade_level: int = 0
 var production_today: int = 0
+var last_day_gross_revenue: int = 0
+var last_day_tax: int = 0
+var last_day_expenses: int = 0
+var last_day_profit: int = 0
+var lifetime_revenue: int = 0
+var lifetime_tax: int = 0
+var lifetime_expenses: int = 0
+var lifetime_profit: int = 0
+var finance_report_label: Label
 var brand_name := "Northstar Beauty"
 var rival_prices: Dictionary = {"CityMart": 72, "NovaTrade": 79, "MarketPro": 68}
 var rival_market_shares: Dictionary = {"CityMart": 24, "NovaTrade": 18, "MarketPro": 15}
@@ -275,6 +284,10 @@ func _build_interface() -> void:
 	side_box.add_child(export_status_label)
 	side_box.add_child(HSeparator.new())
 	side_box.add_child(_label("ОПЕРАЦІЇ", 16, Color("#ffffff")))
+	side_box.add_child(_label("ФІНАНСОВИЙ ЗВІТ", 14, Color("#ffffff")))
+	finance_report_label = _label("", 12, Color("#b9c9da"))
+	finance_report_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	side_box.add_child(finance_report_label)
 	side_box.add_child(_label("ЦІНОУТВОРЕННЯ", 15, Color("#ffffff")))
 	var price_row := HBoxContainer.new()
 	var lower_price := Button.new()
@@ -554,6 +567,14 @@ func _finish_day() -> void:
 	var tax_amount := int(round(float(gross_income) * float(market_tax_rate) / 100.0))
 	income = gross_income - tax_amount
 	var result := income - expenses
+	last_day_gross_revenue = gross_income
+	last_day_tax = tax_amount
+	last_day_expenses = expenses
+	last_day_profit = result
+	lifetime_revenue += gross_income
+	lifetime_tax += tax_amount
+	lifetime_expenses += expenses
+	lifetime_profit += result
 	_update_market()
 	_store_selected_market_state()
 	cash += result
@@ -603,6 +624,8 @@ func _refresh() -> void:
 	day_label.text = str(day)
 	reputation_label.text = "%d / 100" % reputation
 	market_label.text = "$%d · %d%%" % [market_price, market_demand]
+	if is_instance_valid(finance_report_label):
+		finance_report_label.text = "Останній день: виручка $%s · податки $%s · витрати $%s · чистий результат %s$%s\\nЗа весь час: виручка $%s · податки $%s · витрати $%s · результат %s$%s" % [_money(last_day_gross_revenue), _money(last_day_tax), _money(last_day_expenses), "+" if last_day_profit >= 0 else "-", _money(absi(last_day_profit)), _money(lifetime_revenue), _money(lifetime_tax), _money(lifetime_expenses), "+" if lifetime_profit >= 0 else "-", _money(absi(lifetime_profit))]
 	if is_instance_valid(city_status_label):
 		var city_data: Dictionary = CITY_MARKETS[selected_market]
 		city_status_label.text = "%s · податок %d%% · попит %d%%" % [city_data.country, market_tax_rate, market_demand]
@@ -1200,6 +1223,14 @@ func _save_game() -> void:
 	config.set_value("company", "workers", workers)
 	config.set_value("company", "technicians", technicians)
 	config.set_value("company", "sales_managers", sales_managers)
+	config.set_value("finance", "last_day_gross_revenue", last_day_gross_revenue)
+	config.set_value("finance", "last_day_tax", last_day_tax)
+	config.set_value("finance", "last_day_expenses", last_day_expenses)
+	config.set_value("finance", "last_day_profit", last_day_profit)
+	config.set_value("finance", "lifetime_revenue", lifetime_revenue)
+	config.set_value("finance", "lifetime_tax", lifetime_tax)
+	config.set_value("finance", "lifetime_expenses", lifetime_expenses)
+	config.set_value("finance", "lifetime_profit", lifetime_profit)
 	config.set_value("company", "pending_materials", pending_materials)
 	config.set_value("company", "materials_arrival_day", materials_arrival_day)
 	config.set_value("company", "pending_supplier", pending_supplier)
@@ -1257,6 +1288,14 @@ func _load_game() -> void:
 	workers = int(config.get_value("company", "workers", workers))
 	technicians = maxi(0, int(config.get_value("company", "technicians", 0)))
 	sales_managers = maxi(0, int(config.get_value("company", "sales_managers", 0)))
+	last_day_gross_revenue = int(config.get_value("finance", "last_day_gross_revenue", 0))
+	last_day_tax = int(config.get_value("finance", "last_day_tax", 0))
+	last_day_expenses = int(config.get_value("finance", "last_day_expenses", 0))
+	last_day_profit = int(config.get_value("finance", "last_day_profit", 0))
+	lifetime_revenue = int(config.get_value("finance", "lifetime_revenue", 0))
+	lifetime_tax = int(config.get_value("finance", "lifetime_tax", 0))
+	lifetime_expenses = int(config.get_value("finance", "lifetime_expenses", 0))
+	lifetime_profit = int(config.get_value("finance", "lifetime_profit", 0))
 	pending_materials = int(config.get_value("company", "pending_materials", pending_materials))
 	materials_arrival_day = int(config.get_value("company", "materials_arrival_day", materials_arrival_day))
 	pending_supplier = str(config.get_value("company", "pending_supplier", pending_supplier))
