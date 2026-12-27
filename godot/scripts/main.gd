@@ -825,17 +825,19 @@ func _season_profile() -> Dictionary:
 	]
 	return seasons[season_index]
 
-func _product_quality_score() -> int:
-	var line_level := int(recipe_upgrade_levels.get(selected_recipe, 0))
-	var research_level := int(recipe_research_levels.get(selected_recipe, 0))
+func _product_quality_score(recipe_id: String = "") -> int:
+	var quality_recipe := recipe_id if recipe_id != "" and PRODUCT_RECIPES.has(recipe_id) else selected_recipe
+	var line_level := int(recipe_upgrade_levels.get(quality_recipe, 0))
+	var research_level := int(recipe_research_levels.get(quality_recipe, 0))
 	return clampi(int(round(70.0 + (raw_material_quality - 1.0) * 45.0 + line_level * 5.0 + research_level * 6.0)), 40, 100)
 
-func _customer_segment_fit(product_quality: int) -> float:
+func _customer_segment_fit(product_quality: int, product_price: int = -1) -> float:
 	# City customer mix: value, mainstream and premium shoppers.
 	var budget_share := float(customer_segments.get("budget", 45)) / 100.0
 	var mainstream_share := float(customer_segments.get("mainstream", 40)) / 100.0
 	var premium_share := float(customer_segments.get("premium", 15)) / 100.0
-	var price_position := float(player_price - market_price)
+	var effective_price := product_price if product_price >= 0 else player_price
+	var price_position := float(effective_price - market_price)
 	var budget_fit := clampf(1.0 - price_position / 70.0, 0.35, 1.25)
 	var mainstream_fit := clampf(1.0 - absf(price_position) / 100.0, 0.55, 1.05)
 	var premium_fit := clampf(0.75 + float(product_quality - 60) / 100.0 + maxf(price_position, 0.0) / 150.0, 0.45, 1.25)
@@ -845,7 +847,7 @@ func _simulate_city_branch_sales(branch: Dictionary) -> Dictionary:
 	var sales_capacity := 8 + int(branch.get("workers", 0)) + sales_managers * 2
 	var season: Dictionary = _season_profile()
 	var demand_factor := clampf(float(market_demand) / 70.0 * float(season.demand), 0.15, 1.35)
-	var competitive_factor := clampf(1.0 - float(player_price - _rival_average_price()) / 120.0, 0.45, 1.15)
+	var rival_average_price := _rival_average_price()
 	var reputation_factor := clampf(0.90 + float(reputation) / 500.0, 0.90, 1.10)
 	var rival_brand_average := 0.0
 	for rival_name in RIVAL_NAMES:
@@ -864,15 +866,12 @@ func _simulate_city_branch_sales(branch: Dictionary) -> Dictionary:
 		var recipe_id := str(recipe_variant)
 		var recipe: Dictionary = PRODUCT_RECIPES[recipe_id]
 		var product_price := int(product_prices.get(recipe_id, recipe.suggested_price))
-		var previous_recipe := selected_recipe
-		var previous_price := player_price
-		selected_recipe = recipe_id
-		player_price = product_price
 		var price_factor := clampf(1.2 - float(product_price - market_price) / 100.0, 0.30, 1.20)
-		var product_quality := _product_quality_score()
+		var competitive_factor := clampf(1.0 - float(product_price - rival_average_price) / 120.0, 0.45, 1.15)
+		var product_quality := _product_quality_score(recipe_id)
 		var quality_factor := clampf(0.90 + float(product_quality - 70) / 300.0, 0.80, 1.10)
 		var own_brand_factor := clampf(0.90 + float(brand_awareness) / 500.0, 0.90, 1.10)
-		var segment_factor := _customer_segment_fit(product_quality)
+		var segment_factor := _customer_segment_fit(product_quality, product_price)
 		var effective_sales := int(floor(float(sales_capacity) * price_factor * demand_factor * competitive_factor * reputation_factor * loyalty_factor * quality_factor * brand_competition_factor * segment_factor * own_brand_factor))
 		var available_stock := int(product_stock.get(recipe_id, 0))
 		var city_sold := mini(available_stock, effective_sales)
@@ -894,8 +893,6 @@ func _simulate_city_branch_sales(branch: Dictionary) -> Dictionary:
 				satisfaction_change += 1
 			elif product_quality < 55:
 				satisfaction_change -= 1
-		selected_recipe = previous_recipe
-		player_price = previous_price
 	if total_sold == 0:
 		satisfaction_change -= 2
 	branch["customer_satisfaction"] = clampi(customer_satisfaction + clampi(satisfaction_change, -3, 3), 10, 100)
