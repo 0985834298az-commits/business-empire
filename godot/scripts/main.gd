@@ -1307,8 +1307,8 @@ func _start_export() -> void:
 		message_label.text = "Обери закордонний ринок для експорту."
 		return
 	const SHIPMENT_UNITS := 10
-	if finished_goods < SHIPMENT_UNITS:
-		message_label.text = "Потрібно щонайменше 10 одиниць готового товару."
+	if int(product_inventory.get(selected_recipe, 0)) < SHIPMENT_UNITS:
+		message_label.text = "Для експорту потрібно 10 одиниць обраного продукту на складі."
 		return
 	var city_data: Dictionary = CITY_MARKETS[selected_market]
 	var country := str(city_data.country)
