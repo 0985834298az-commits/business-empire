@@ -163,3 +163,5 @@ Open branches in two unlocked cities to unlock intercity stock transfers. Purcha
 - The isometric district reacts to the latest completed business day: customer sprites animate around shops when sales occur, warehouse beacons pulse while goods are in transit, factory conveyors reflect daily output, and office lights add subtle activity to company headquarters.
 
 - Each retail branch tracks customer satisfaction independently. Fair pricing and reliable stock improve loyalty; high prices and stockouts reduce it. Loyalty modifies daily sales potential, appears in the network dashboard, and is saved per city. Competitor market-share movement also responds to how each rival's price compares with the company's offer.
+
+- Retail markets cycle through spring, summer, autumn and winter. Seasonal demand modifiers affect branch sales, and seasonal price pressure feeds into each city's daily market-price movement. City cycles are offset, so markets can experience different seasons at the same time; the season is shown in the city status panel.
