@@ -10,6 +10,12 @@ const SUPPLIERS := {
 }
 const MARKET_BASE_PRICE := 75
 const RIVAL_NAMES := ["CityMart", "NovaTrade", "MarketPro"]
+const CITY_MARKETS := {
+	"Одеса": {"country": "Україна", "unlock_cost": 0, "tax": 5, "demand": 70, "price": 75},
+	"Київ": {"country": "Україна", "unlock_cost": 1500, "tax": 7, "demand": 82, "price": 79},
+	"Варшава": {"country": "Польща", "unlock_cost": 4000, "tax": 12, "demand": 78, "price": 84},
+	"Берлін": {"country": "Німеччина", "unlock_cost": 6500, "tax": 18, "demand": 72, "price": 92}
+}
 const BUILDINGS := {
 	"shop": {"title": "Магазин", "cost": 1500, "income": 280, "expense": 70},
 	"warehouse": {"title": "Склад", "cost": 1000, "income": 0, "expense": 25},
@@ -32,6 +38,9 @@ var marketing_days: int = 0
 var market_demand: int = 70
 var market_competition: int = 25
 var market_trend := "стабільний"
+var selected_market := "Одеса"
+var unlocked_markets: Array = ["Одеса"]
+var market_tax_rate: int = 5
 var rival_prices: Dictionary = {"CityMart": 72, "NovaTrade": 79, "MarketPro": 68}
 var rival_market_shares: Dictionary = {"CityMart": 24, "NovaTrade": 18, "MarketPro": 15}
 var company_name := "Northstar Group"
@@ -50,6 +59,8 @@ var market_label: Label
 var player_price_label: Label
 var marketing_label: Label
 var rivals_label: Label
+var city_option: OptionButton
+var city_status_label: Label
 var message_label: Label
 var company_label: Label
 var building_buttons: Dictionary = {}
@@ -129,6 +140,22 @@ func _build_interface() -> void:
 		button.pressed.connect(_on_building_chosen.bind(kind))
 		side_box.add_child(button)
 		building_buttons[kind] = button
+	side_box.add_child(HSeparator.new())
+	side_box.add_child(_label("ГЛОБАЛЬНА ЕКСПАНСІЯ", 15, Color("#ffffff")))
+	city_option = OptionButton.new()
+	city_option.custom_minimum_size = Vector2(0, 40)
+	for city_name in CITY_MARKETS.keys():
+		city_option.add_item("%s · %s" % [city_name, CITY_MARKETS[city_name].country])
+	city_option.item_selected.connect(_on_market_selected)
+	side_box.add_child(city_option)
+	var unlock_city_button := Button.new()
+	unlock_city_button.text = "Відкрити наступний ринок"
+	unlock_city_button.custom_minimum_size = Vector2(0, 40)
+	unlock_city_button.pressed.connect(_unlock_next_market)
+	side_box.add_child(unlock_city_button)
+	city_status_label = _label("", 11, Color("#9fb1c7"))
+	city_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	side_box.add_child(city_status_label)
 	side_box.add_child(HSeparator.new())
 	side_box.add_child(_label("ОПЕРАЦІЇ", 16, Color("#ffffff")))
 	side_box.add_child(_label("ЦІНОУТВОРЕННЯ", 15, Color("#ffffff")))
@@ -313,7 +340,9 @@ func _finish_day() -> void:
 	var effective_sales := int(floor(float(sales_capacity) * price_factor * demand_factor * competitive_factor))
 	sold = mini(finished_goods, effective_sales)
 	finished_goods -= sold
-	income = sold * player_price
+	var gross_income := sold * player_price
+	var tax_amount := int(round(float(gross_income) * float(market_tax_rate) / 100.0))
+	income = gross_income - tax_amount
 	var result := income - expenses
 	_update_market()
 	cash += result
@@ -331,13 +360,21 @@ func _finish_day() -> void:
 		reputation = maxi(0, reputation - 1)
 	_refresh()
 	_save_game()
-	message_label.text = "День %d завершено: вироблено %d, продано %d. Виручка $%s · витрати $%s · результат %s$%s.%s" % [day - 1, produced, sold, _money(income), _money(expenses), "+" if result >= 0 else "-", _money(absi(result)), delivery_message]
+	message_label.text = "День %d · %s: продано %d · після податку $%s · податок $%s · витрати $%s · результат %s$%s.%s" % [day - 1, selected_market, sold, _money(income), _money(tax_amount), _money(expenses), "+" if result >= 0 else "-", _money(absi(result)), delivery_message]
 
 func _refresh() -> void:
 	cash_label.text = "$" + _money(cash)
 	day_label.text = str(day)
 	reputation_label.text = "%d / 100" % reputation
 	market_label.text = "$%d · %d%%" % [market_price, market_demand]
+	if is_instance_valid(city_status_label):
+		var city_data: Dictionary = CITY_MARKETS[selected_market]
+		city_status_label.text = "%s · податок %d%% · попит %d%%" % [city_data.country, market_tax_rate, market_demand]
+	if is_instance_valid(city_option):
+		for i in range(CITY_MARKETS.size()):
+			if city_option.get_item_text(i).begins_with(selected_market + " ·"):
+				city_option.select(i)
+				break
 	if is_instance_valid(rivals_label):
 		rivals_label.text = _rivals_summary()
 	if is_instance_valid(player_price_label):
@@ -354,6 +391,42 @@ func _refresh() -> void:
 		delivery_label.text = "Немає"
 	_update_world()
 	_refresh_buttons()
+
+func _on_market_selected(index: int) -> void:
+	var city_name := str(CITY_MARKETS.keys()[index])
+	if not unlocked_markets.has(city_name):
+		message_label.text = "Цей ринок ще закритий. Спочатку придбай доступ."
+		city_option.select(CITY_MARKETS.keys().find(selected_market))
+		return
+	selected_market = city_name
+	var city_data: Dictionary = CITY_MARKETS[selected_market]
+	market_tax_rate = int(city_data.tax)
+	market_demand = int(city_data.demand)
+	market_price = int(city_data.price)
+	message_label.text = "Тепер ти працюєш на ринку: %s, %s." % [selected_market, city_data.country]
+	_refresh()
+	_save_game()
+
+func _unlock_next_market() -> void:
+	for city_name in CITY_MARKETS.keys():
+		if unlocked_markets.has(city_name):
+			continue
+		var city_data: Dictionary = CITY_MARKETS[city_name]
+		var unlock_cost: int = city_data.unlock_cost
+		if cash < unlock_cost:
+			message_label.text = "Для виходу на ринок %s потрібно $%s." % [city_name, _money(unlock_cost)]
+			return
+		cash -= unlock_cost
+		unlocked_markets.append(city_name)
+		selected_market = city_name
+		market_tax_rate = int(city_data.tax)
+		market_demand = int(city_data.demand)
+		market_price = int(city_data.price)
+		message_label.text = "Вітаємо! Ти відкрив ринок: %s, %s." % [city_name, city_data.country]
+		_refresh()
+		_save_game()
+		return
+	message_label.text = "Усі доступні ринки вже відкриті!"
 
 func _change_player_price(amount: int) -> void:
 	player_price = clampi(player_price + amount, 30, 160)
@@ -519,6 +592,9 @@ func _save_game() -> void:
 	config.set_value("market", "demand", market_demand)
 	config.set_value("market", "competition", market_competition)
 	config.set_value("market", "trend", market_trend)
+	config.set_value("expansion", "selected_market", selected_market)
+	config.set_value("expansion", "unlocked_markets", PackedStringArray(unlocked_markets))
+	config.set_value("expansion", "tax_rate", market_tax_rate)
 	config.set_value("market", "rival_prices", rival_prices)
 	config.set_value("market", "rival_market_shares", rival_market_shares)
 	config.set_value("world", "buildings", PackedStringArray(buildings))
@@ -546,6 +622,11 @@ func _load_game() -> void:
 	market_demand = int(config.get_value("market", "demand", market_demand))
 	market_competition = int(config.get_value("market", "competition", market_competition))
 	market_trend = str(config.get_value("market", "trend", market_trend))
+	selected_market = str(config.get_value("expansion", "selected_market", selected_market))
+	unlocked_markets = Array(config.get_value("expansion", "unlocked_markets", PackedStringArray(["Одеса"])))
+	market_tax_rate = int(config.get_value("expansion", "tax_rate", market_tax_rate))
+	if not CITY_MARKETS.has(selected_market):
+		selected_market = "Одеса"
 	rival_prices = config.get_value("market", "rival_prices", rival_prices)
 	rival_market_shares = config.get_value("market", "rival_market_shares", rival_market_shares)
 	var saved: PackedStringArray = config.get_value("world", "buildings", PackedStringArray())
