@@ -840,9 +840,8 @@ func _customer_segment_fit(product_quality: int) -> float:
 	var premium_fit := clampf(0.75 + float(product_quality - 60) / 100.0 + maxf(price_position, 0.0) / 150.0, 0.45, 1.25)
 	return clampf(budget_share * budget_fit + mainstream_share * mainstream_fit + premium_share * premium_fit, 0.60, 1.15)
 
-func _simulate_city_branch_sales(branch: Dictionary) -> int:
+func _simulate_city_branch_sales(branch: Dictionary) -> Dictionary:
 	var sales_capacity := 8 + int(branch.get("workers", 0)) + sales_managers * 2
-	var price_factor := clampf(1.2 - float(player_price - market_price) / 100.0, 0.30, 1.20)
 	var season: Dictionary = _season_profile()
 	var demand_factor := clampf(float(market_demand) / 70.0 * float(season.demand), 0.15, 1.35)
 	var competitive_factor := clampf(1.0 - float(player_price - _rival_average_price()) / 120.0, 0.45, 1.15)
@@ -854,37 +853,56 @@ func _simulate_city_branch_sales(branch: Dictionary) -> int:
 	var brand_competition_factor := clampf(1.05 - rival_brand_average / 500.0, 0.82, 1.02)
 	var customer_satisfaction := int(branch.get("customer_satisfaction", 65))
 	var loyalty_factor := clampf(0.80 + float(customer_satisfaction) / 250.0, 0.85, 1.20)
-	var product_quality := _product_quality_score()
-	var quality_factor := clampf(0.90 + float(product_quality - 70) / 300.0, 0.80, 1.10)
-	var own_brand_factor := clampf(0.90 + float(brand_awareness) / 500.0, 0.90, 1.10)
-	var segment_factor := _customer_segment_fit(product_quality)
-	var effective_sales := int(floor(float(sales_capacity) * price_factor * demand_factor * competitive_factor * reputation_factor * loyalty_factor * quality_factor * brand_competition_factor * segment_factor * own_brand_factor))
 	var product_stock: Dictionary = (branch.get("product_stock", {"daily": int(branch.get("stock", 0)), "premium": 0, "gift": 0}) as Dictionary).duplicate(true)
-	var available_stock := int(product_stock.get(selected_recipe, 0))
-	var city_sold := mini(available_stock, effective_sales)
-	# Customers reward fair prices and reliable stock; shortages and excessive prices erode loyalty.
+	var product_prices: Dictionary = (branch.get("product_prices", {}) as Dictionary).duplicate(true)
+	var product_sales: Dictionary = (branch.get("product_sales", {}) as Dictionary).duplicate(true)
+	var total_sold := 0
+	var total_revenue := 0
 	var satisfaction_change := 0
-	if player_price <= market_price:
-		satisfaction_change += 2
-	elif player_price >= market_price + 12:
-		satisfaction_change -= 3
-	else:
-		satisfaction_change -= 1
-	if product_quality >= 85:
-		satisfaction_change += 1
-	elif product_quality < 55:
-		satisfaction_change -= 1
-	if available_stock >= effective_sales and effective_sales > 0:
-		satisfaction_change += 1
-	elif available_stock == 0:
-		satisfaction_change -= 3
-	elif available_stock < effective_sales:
+	for recipe_variant in PRODUCT_RECIPES.keys():
+		var recipe_id := str(recipe_variant)
+		var recipe: Dictionary = PRODUCT_RECIPES[recipe_id]
+		var product_price := int(product_prices.get(recipe_id, recipe.suggested_price))
+		var previous_recipe := selected_recipe
+		var previous_price := player_price
+		selected_recipe = recipe_id
+		player_price = product_price
+		var price_factor := clampf(1.2 - float(product_price - market_price) / 100.0, 0.30, 1.20)
+		var product_quality := _product_quality_score()
+		var quality_factor := clampf(0.90 + float(product_quality - 70) / 300.0, 0.80, 1.10)
+		var own_brand_factor := clampf(0.90 + float(brand_awareness) / 500.0, 0.90, 1.10)
+		var segment_factor := _customer_segment_fit(product_quality)
+		var effective_sales := int(floor(float(sales_capacity) * price_factor * demand_factor * competitive_factor * reputation_factor * loyalty_factor * quality_factor * brand_competition_factor * segment_factor * own_brand_factor))
+		var available_stock := int(product_stock.get(recipe_id, 0))
+		var city_sold := mini(available_stock, effective_sales)
+		product_stock[recipe_id] = available_stock - city_sold
+		product_sales[recipe_id] = {
+			"last_day_sold": city_sold,
+			"last_day_revenue": city_sold * product_price,
+			"lifetime_sold": int(product_sales.get(recipe_id, {}).get("lifetime_sold", 0)) + city_sold,
+			"lifetime_revenue": int(product_sales.get(recipe_id, {}).get("lifetime_revenue", 0)) + city_sold * product_price
+		}
+		total_sold += city_sold
+		total_revenue += city_sold * product_price
+		if city_sold > 0:
+			if product_price <= market_price:
+				satisfaction_change += 1
+			elif product_price >= market_price + 12:
+				satisfaction_change -= 2
+			if product_quality >= 85:
+				satisfaction_change += 1
+			elif product_quality < 55:
+				satisfaction_change -= 1
+		selected_recipe = previous_recipe
+		player_price = previous_price
+	if total_sold == 0:
 		satisfaction_change -= 2
-	branch["customer_satisfaction"] = clampi(customer_satisfaction + satisfaction_change, 10, 100)
-	product_stock[selected_recipe] = available_stock - city_sold
+	branch["customer_satisfaction"] = clampi(customer_satisfaction + clampi(satisfaction_change, -3, 3), 10, 100)
 	branch["product_stock"] = product_stock
+	branch["product_prices"] = product_prices
+	branch["product_sales"] = product_sales
 	branch["stock"] = int(product_stock.get("daily", 0)) + int(product_stock.get("premium", 0)) + int(product_stock.get("gift", 0))
-	return city_sold
+	return {"sold": total_sold, "revenue": total_revenue, "product_sales": product_sales}
 
 func _simulate_retail_network() -> Dictionary:
 	var total_sold := 0
@@ -905,9 +923,10 @@ func _simulate_retail_network() -> Dictionary:
 		_apply_pricing_strategy()
 		var branch_workers := int(branch.get("workers", 0))
 		total_branch_expenses += 100 + branch_workers * 50
-		var city_sold := _simulate_city_branch_sales(branch)
+		var sales_result: Dictionary = _simulate_city_branch_sales(branch)
+		var city_sold := int(sales_result.sold)
 		city_branches[city_name] = branch
-		var city_gross := city_sold * player_price
+		var city_gross := int(sales_result.revenue)
 		var city_tax := int(round(float(city_gross) * float(market_tax_rate) / 100.0))
 		branch["last_day_sold"] = city_sold
 		branch["last_day_satisfaction"] = int(branch.get("customer_satisfaction", 65))
@@ -1125,7 +1144,9 @@ func _refresh() -> void:
 	if is_instance_valid(rivals_label):
 		rivals_label.text = _rivals_summary()
 	if is_instance_valid(player_price_label):
-		player_price_label.text = "$%d" % player_price
+		var price_branch := _get_city_branch(selected_market)
+		var price_map: Dictionary = price_branch.get("product_prices", {})
+		player_price_label.text = "$%d" % int(price_map.get(selected_recipe, player_price))
 	if is_instance_valid(marketing_label):
 		marketing_label.text = "Реклама: ще %d дн." % marketing_days if marketing_days > 0 else "Реклама не активна"
 	if is_instance_valid(brand_awareness_label):
@@ -1179,8 +1200,10 @@ func _apply_brand_name() -> void:
 func _on_recipe_selected(index: int) -> void:
 	selected_recipe = str(PRODUCT_RECIPES.keys()[index])
 	var recipe: Dictionary = PRODUCT_RECIPES[selected_recipe]
-	player_price = int(recipe.suggested_price)
-	message_label.text = "Обрано продукт: %s. Рекомендована ціна продажу $%d." % [recipe.title, player_price]
+	var branch := _get_city_branch(selected_market)
+	var prices: Dictionary = (branch.get("product_prices", {}) as Dictionary).duplicate(true)
+	player_price = int(prices.get(selected_recipe, recipe.suggested_price))
+	message_label.text = "Обрано продукт: %s. Ціна продажу $%d." % [recipe.title, player_price]
 	_refresh()
 	_save_game()
 
@@ -1465,6 +1488,8 @@ func _open_city_branch() -> void:
 	branch["open"] = true
 	if not branch.has("product_stock"):
 		branch["product_stock"] = {"daily": int(branch.get("stock", 0)), "premium": 0, "gift": 0}
+	if not branch.has("product_prices"):
+		branch["product_prices"] = {"daily": 75, "premium": 125, "gift": 190}
 	city_branches[selected_market] = branch
 	message_label.text = "Відкрито магазин у місті %s! Щоденне утримання $100." % selected_market
 	_refresh()
@@ -1477,6 +1502,8 @@ func _stock_city_branch() -> void:
 		return
 	if not branch.has("product_stock"):
 		branch["product_stock"] = {"daily": int(branch.get("stock", 0)), "premium": 0, "gift": 0}
+	if not branch.has("product_prices"):
+		branch["product_prices"] = {"daily": 75, "premium": 125, "gift": 190}
 	const STOCK_UNITS := 10
 	if int(product_inventory.get(selected_recipe, 0)) < STOCK_UNITS:
 		message_label.text = "На центральному складі недостатньо обраного продукту. Потрібно 10 одиниць."
@@ -1613,7 +1640,16 @@ func _change_player_price(amount: int) -> void:
 	pricing_strategies[selected_market] = "manual"
 	if is_instance_valid(pricing_strategy_option):
 		pricing_strategy_option.select(0)
-	player_price = clampi(player_price + amount, 30, 160)
+	var branch := _get_city_branch(selected_market)
+	if bool(branch.get("open", false)):
+		var prices: Dictionary = (branch.get("product_prices", {}) as Dictionary).duplicate(true)
+		var current_product_price := int(prices.get(selected_recipe, PRODUCT_RECIPES[selected_recipe].suggested_price))
+		prices[selected_recipe] = clampi(current_product_price + amount, 30, 250)
+		branch["product_prices"] = prices
+		city_branches[selected_market] = branch
+		player_price = int(prices[selected_recipe])
+	else:
+		player_price = clampi(player_price + amount, 30, 250)
 	_store_selected_market_state()
 	_refresh()
 	_save_game()
