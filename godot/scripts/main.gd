@@ -8,6 +8,7 @@ const SUPPLIERS := {
 	"regional": {"title": "Регіональний", "price": 450, "days": 2, "delay_chance": 0.10},
 	"global": {"title": "Міжнародний", "price": 300, "days": 4, "delay_chance": 0.25}
 }
+const MARKET_BASE_PRICE := 75
 const BUILDINGS := {
 	"shop": {"title": "Магазин", "cost": 1500, "income": 280, "expense": 70},
 	"warehouse": {"title": "Склад", "cost": 1000, "income": 0, "expense": 25},
@@ -24,6 +25,10 @@ var workers: int = 0
 var pending_materials: int = 0
 var materials_arrival_day: int = 0
 var pending_supplier := ""
+var market_price: int = MARKET_BASE_PRICE
+var market_demand: int = 70
+var market_competition: int = 25
+var market_trend := "стабільний"
 var company_name := "Northstar Group"
 var selected_kind := "shop"
 var selected_plot: int = -1
@@ -36,6 +41,7 @@ var stock_label: Label
 var workforce_label: Label
 var assets_label: Label
 var delivery_label: Label
+var market_label: Label
 var message_label: Label
 var company_label: Label
 var building_buttons: Dictionary = {}
@@ -87,6 +93,7 @@ func _build_interface() -> void:
 	workforce_label = _stat_card(stats, "КОМАНДА", "0", Color("#f2c879"))
 	assets_label = _stat_card(stats, "БІЗНЕСИ", "0 / 36", Color("#b7a3ff"))
 	delivery_label = _stat_card(stats, "ДОСТАВКА", "Немає", Color("#f2c879"))
+	market_label = _stat_card(stats, "ЦІНА / ПОПИТ", "$75 / 70", Color("#50dda8"))
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 12)
@@ -263,8 +270,9 @@ func _finish_day() -> void:
 	var sales_capacity := shops * (8 + workers)
 	sold = mini(finished_goods, sales_capacity)
 	finished_goods -= sold
-	income = sold * 75
+	income = sold * market_price
 	var result := income - expenses
+	_update_market()
 	cash += result
 	day += 1
 	var delivery_message := ""
@@ -286,6 +294,7 @@ func _refresh() -> void:
 	cash_label.text = "$" + _money(cash)
 	day_label.text = str(day)
 	reputation_label.text = "%d / 100" % reputation
+	market_label.text = "$%d · %d%%" % [market_price, market_demand]
 	stock_label.text = "%d / %d" % [finished_goods, raw_materials]
 	workforce_label.text = str(workers)
 	assets_label.text = "%d / %d" % [_building_count(), PLOT_COUNT]
@@ -296,6 +305,25 @@ func _refresh() -> void:
 		delivery_label.text = "Немає"
 	_update_world()
 	_refresh_buttons()
+
+func _update_market() -> void:
+	# Demand and competitor pressure shift the market price once per in-game day.
+	var demand_shift := 0
+	if market_demand >= 80:
+		demand_shift = 3
+	elif market_demand <= 35:
+		demand_shift = -3
+	var competition_shift := -2 if market_competition >= 60 else (2 if market_competition <= 20 else 0)
+	var random_shift := randi_range(-2, 2)
+	market_price = clampi(market_price + demand_shift + competition_shift + random_shift, 40, 130)
+	market_demand = clampi(market_demand + randi_range(-8, 8), 10, 100)
+	market_competition = clampi(market_competition + randi_range(-5, 5), 5, 90)
+	if market_price > MARKET_BASE_PRICE + 8:
+		market_trend = "зростає"
+	elif market_price < MARKET_BASE_PRICE - 8:
+		market_trend = "падає"
+	else:
+		market_trend = "стабільний"
 
 func _order_materials(supplier_id: String) -> void:
 	if not SUPPLIERS.has(supplier_id):
@@ -383,6 +411,10 @@ func _save_game() -> void:
 	config.set_value("company", "pending_materials", pending_materials)
 	config.set_value("company", "materials_arrival_day", materials_arrival_day)
 	config.set_value("company", "pending_supplier", pending_supplier)
+	config.set_value("market", "price", market_price)
+	config.set_value("market", "demand", market_demand)
+	config.set_value("market", "competition", market_competition)
+	config.set_value("market", "trend", market_trend)
 	config.set_value("world", "buildings", PackedStringArray(buildings))
 	var error := config.save(SAVE_PATH)
 	if error != OK and is_instance_valid(message_label):
@@ -402,6 +434,10 @@ func _load_game() -> void:
 	pending_materials = int(config.get_value("company", "pending_materials", pending_materials))
 	materials_arrival_day = int(config.get_value("company", "materials_arrival_day", materials_arrival_day))
 	pending_supplier = str(config.get_value("company", "pending_supplier", pending_supplier))
+	market_price = int(config.get_value("market", "price", market_price))
+	market_demand = int(config.get_value("market", "demand", market_demand))
+	market_competition = int(config.get_value("market", "competition", market_competition))
+	market_trend = str(config.get_value("market", "trend", market_trend))
 	var saved: PackedStringArray = config.get_value("world", "buildings", PackedStringArray())
 	if saved.size() == PLOT_COUNT:
 		buildings = Array(saved)
