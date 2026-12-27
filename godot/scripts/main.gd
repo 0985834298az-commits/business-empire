@@ -869,8 +869,9 @@ func _stock_city_branch() -> void:
 	if finished_goods < STOCK_UNITS:
 		message_label.text = "Для поповнення потрібно 10 одиниць готового товару."
 		return
-	if int(branch.get("stock", 0)) + STOCK_UNITS > 50:
-		message_label.text = "На складі магазину максимум 50 одиниць. Спочатку продай частину товару."
+	var reserved_units := branch_shipment_units if branch_shipment_units > 0 and branch_shipment_destination == selected_market else 0
+	if int(branch.get("stock", 0)) + reserved_units + STOCK_UNITS > 50:
+		message_label.text = "З урахуванням товару в дорозі місткість магазину обмежена 50 одиницями."
 		return
 	finished_goods -= STOCK_UNITS
 	branch["stock"] = int(branch.get("stock", 0)) + STOCK_UNITS
