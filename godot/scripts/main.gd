@@ -623,6 +623,47 @@ func _take_loan(amount: int) -> void:
 	_refresh()
 	_save_game()
 
+func _simulate_retail_network() -> Dictionary:
+	var total_sold := 0
+	var total_gross := 0
+	var total_tax := 0
+	var total_branch_expenses := 0
+	var original_market := selected_market
+	for city_variant in CITY_MARKETS.keys():
+		var city_name := str(city_variant)
+		if not unlocked_markets.has(city_name):
+			continue
+		var branch: Dictionary = _get_city_branch(city_name)
+		if not bool(branch.get("open", false)):
+			continue
+		selected_market = city_name
+		_load_selected_market_state()
+		market_tax_rate = int(CITY_MARKETS[city_name].tax)
+		_apply_pricing_strategy()
+		var branch_workers := int(branch.get("workers", 0))
+		total_branch_expenses += 100 + branch_workers * 50
+		var sales_capacity := 8 + branch_workers + sales_managers * 2
+		var price_factor := clampf(1.2 - float(player_price - market_price) / 100.0, 0.30, 1.20)
+		var demand_factor := clampf(float(market_demand) / 70.0, 0.15, 1.25)
+		var rival_average := _rival_average_price()
+		var competitive_factor := clampf(1.0 - float(player_price - rival_average) / 120.0, 0.45, 1.15)
+		var reputation_factor := clampf(0.90 + float(reputation) / 500.0, 0.90, 1.10)
+		var effective_sales := int(floor(float(sales_capacity) * price_factor * demand_factor * competitive_factor * reputation_factor))
+		var city_sold := mini(int(branch.get("stock", 0)), effective_sales)
+		branch["stock"] = int(branch.get("stock", 0)) - city_sold
+		city_branches[city_name] = branch
+		var city_gross := city_sold * player_price
+		var city_tax := int(round(float(city_gross) * float(market_tax_rate) / 100.0))
+		total_sold += city_sold
+		total_gross += city_gross
+		total_tax += city_tax
+		_update_market()
+		_store_selected_market_state()
+	selected_market = original_market
+	_load_selected_market_state()
+	market_tax_rate = int(CITY_MARKETS[selected_market].tax)
+	return {"sold": total_sold, "gross": total_gross, "tax": total_tax, "expenses": total_branch_expenses}
+
 func _finish_day() -> void:
 	_apply_pricing_strategy()
 	var income := 0
@@ -660,25 +701,12 @@ func _finish_day() -> void:
 	production_today = produced
 	raw_materials -= completed_batches * material_per_batch
 	finished_goods += produced
-	# Each city branch sells only from its own local stock.
-	var branch: Dictionary = _get_city_branch(selected_market)
-	var branch_open := bool(branch.get("open", false))
-	var branch_workers := int(branch.get("workers", 0))
-	if branch_open:
-		expenses += 100 + branch_workers * 50
-		var sales_capacity := 8 + branch_workers + sales_managers * 2
-		var price_factor := clampf(1.2 - float(player_price - market_price) / 100.0, 0.30, 1.20)
-		var demand_factor := clampf(float(market_demand) / 70.0, 0.15, 1.25)
-		var rival_average := _rival_average_price()
-		var competitive_factor := clampf(1.0 - float(player_price - rival_average) / 120.0, 0.45, 1.15)
-		# Brand reputation modestly affects customer conversion, within a safe cap.
-		var reputation_factor := clampf(0.90 + float(reputation) / 500.0, 0.90, 1.10)
-		var effective_sales := int(floor(float(sales_capacity) * price_factor * demand_factor * competitive_factor * reputation_factor))
-		sold = mini(int(branch.get("stock", 0)), effective_sales)
-		branch["stock"] = int(branch.get("stock", 0)) - sold
-		city_branches[selected_market] = branch
-	var gross_income := sold * player_price
-	var tax_amount := int(round(float(gross_income) * float(market_tax_rate) / 100.0))
+	# Every open city branch trades during each in-game day.
+	var retail_result: Dictionary = _simulate_retail_network()
+	sold = int(retail_result.get("sold", 0))
+	var gross_income := int(retail_result.get("gross", 0))
+	var tax_amount := int(retail_result.get("tax", 0))
+	expenses += int(retail_result.get("expenses", 0))
 	income = gross_income - tax_amount
 	var result := income - expenses
 	if loan_payment > 0:
@@ -695,8 +723,6 @@ func _finish_day() -> void:
 	lifetime_tax += tax_amount
 	lifetime_expenses += expenses
 	lifetime_profit += result
-	_update_market()
-	_store_selected_market_state()
 	cash += result
 	day += 1
 	var delivery_message := ""
@@ -746,7 +772,7 @@ func _finish_day() -> void:
 		reputation = maxi(0, reputation - 1)
 	_refresh()
 	_save_game()
-	message_label.text = "День %d · %s: продано %d · після податку $%s · податок $%s · витрати $%s · результат %s$%s.%s" % [day - 1, selected_market, sold, _money(income), _money(tax_amount), _money(expenses), "+" if result >= 0 else "-", _money(absi(result)), delivery_message]
+	message_label.text = "День %d · уся мережа: продано %d од. · після податків $%s · податки $%s · витрати $%s · результат %s$%s.%s" % [day - 1, sold, _money(income), _money(tax_amount), _money(expenses), "+" if result >= 0 else "-", _money(absi(result)), delivery_message]
 
 func _refresh() -> void:
 	cash_label.text = "$" + _money(cash)
