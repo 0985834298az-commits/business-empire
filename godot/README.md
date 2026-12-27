@@ -132,6 +132,8 @@ Open branches in two unlocked cities to unlock intercity stock transfers. Purcha
 - At the end of a day, an enabled open branch receives 10 units from central finished-goods stock when its stock is 10 units or fewer.
 - Replenishment respects the 50-unit branch capacity and requires 10 available central units.
 - The setting is stored separately for each city and persists in the save.
+- All enabled cities are processed every day, not just the currently selected city; the central warehouse stock is shared and consumed in city-list order.
+- Manually changing the selling price switches that city's pricing strategy back to manual mode.
 
 ### City-specific automatic pricing
 
