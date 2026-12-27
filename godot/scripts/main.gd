@@ -9,6 +9,7 @@ const SUPPLIERS := {
 	"global": {"title": "Міжнародний", "price": 300, "days": 4, "delay_chance": 0.25}
 }
 const MARKET_BASE_PRICE := 75
+const RIVAL_NAMES := ["CityMart", "NovaTrade", "MarketPro"]
 const BUILDINGS := {
 	"shop": {"title": "Магазин", "cost": 1500, "income": 280, "expense": 70},
 	"warehouse": {"title": "Склад", "cost": 1000, "income": 0, "expense": 25},
@@ -31,6 +32,8 @@ var marketing_days: int = 0
 var market_demand: int = 70
 var market_competition: int = 25
 var market_trend := "стабільний"
+var rival_prices: Dictionary = {"CityMart": 72, "NovaTrade": 79, "MarketPro": 68}
+var rival_market_shares: Dictionary = {"CityMart": 24, "NovaTrade": 18, "MarketPro": 15}
 var company_name := "Northstar Group"
 var selected_kind := "shop"
 var selected_plot: int = -1
@@ -46,6 +49,7 @@ var delivery_label: Label
 var market_label: Label
 var player_price_label: Label
 var marketing_label: Label
+var rivals_label: Label
 var message_label: Label
 var company_label: Label
 var building_buttons: Dictionary = {}
@@ -151,6 +155,11 @@ func _build_interface() -> void:
 	side_box.add_child(marketing_button)
 	marketing_label = _label("Реклама не активна", 11, Color("#9fb1c7"))
 	side_box.add_child(marketing_label)
+	side_box.add_child(HSeparator.new())
+	side_box.add_child(_label("КОНКУРЕНТИ", 15, Color("#ffffff")))
+	rivals_label = _label("", 12, Color("#b9c9da"))
+	rivals_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	side_box.add_child(rivals_label)
 	side_box.add_child(HSeparator.new())
 	side_box.add_child(_label("ПОСТАЧАЛЬНИКИ · 25 ОД.", 13, Color("#9fb1c7")))
 	for supplier_id in ["local", "regional", "global"]:
@@ -299,7 +308,9 @@ func _finish_day() -> void:
 	var sales_capacity := shops * (8 + workers)
 	var price_factor := clampf(1.2 - float(player_price - market_price) / 100.0, 0.30, 1.20)
 	var demand_factor := clampf(float(market_demand) / 70.0, 0.15, 1.25)
-	var effective_sales := int(floor(float(sales_capacity) * price_factor * demand_factor))
+	var rival_average := _rival_average_price()
+	var competitive_factor := clampf(1.0 - float(player_price - rival_average) / 120.0, 0.45, 1.15)
+	var effective_sales := int(floor(float(sales_capacity) * price_factor * demand_factor * competitive_factor))
 	sold = mini(finished_goods, effective_sales)
 	finished_goods -= sold
 	income = sold * player_price
@@ -327,6 +338,8 @@ func _refresh() -> void:
 	day_label.text = str(day)
 	reputation_label.text = "%d / 100" % reputation
 	market_label.text = "$%d · %d%%" % [market_price, market_demand]
+	if is_instance_valid(rivals_label):
+		rivals_label.text = _rivals_summary()
 	if is_instance_valid(player_price_label):
 		player_price_label.text = "$%d" % player_price
 	if is_instance_valid(marketing_label):
@@ -363,7 +376,36 @@ func _launch_marketing() -> void:
 	_refresh()
 	_save_game()
 
+func _rival_average_price() -> float:
+	var total := 0.0
+	for rival_name in RIVAL_NAMES:
+		total += float(rival_prices.get(rival_name, MARKET_BASE_PRICE))
+	return total / float(RIVAL_NAMES.size())
+
+func _rivals_summary() -> String:
+	var lines: Array[String] = []
+	for rival_name in RIVAL_NAMES:
+		lines.append("%s · $%d · %d%%" % [rival_name, int(rival_prices.get(rival_name, MARKET_BASE_PRICE)), int(rival_market_shares.get(rival_name, 0))])
+	return "\n".join(lines)
+
+func _update_rivals() -> void:
+	for rival_name in RIVAL_NAMES:
+		var current_price := int(rival_prices.get(rival_name, MARKET_BASE_PRICE))
+		var adjustment := randi_range(-3, 3)
+		if market_demand > 80:
+			adjustment += 1
+		elif market_demand < 30:
+			adjustment -= 1
+		rival_prices[rival_name] = clampi(current_price + adjustment, 35, 140)
+		var current_share := int(rival_market_shares.get(rival_name, 0))
+		rival_market_shares[rival_name] = clampi(current_share + randi_range(-2, 2), 5, 40)
+	var average_share := 0
+	for rival_name in RIVAL_NAMES:
+		average_share += int(rival_market_shares.get(rival_name, 0))
+	market_competition = clampi(average_share / RIVAL_NAMES.size(), 5, 90)
+
 func _update_market() -> void:
+	_update_rivals()
 	# Demand and competitor pressure shift the market price once per in-game day.
 	var demand_shift := 0
 	if marketing_days > 0:
@@ -477,6 +519,8 @@ func _save_game() -> void:
 	config.set_value("market", "demand", market_demand)
 	config.set_value("market", "competition", market_competition)
 	config.set_value("market", "trend", market_trend)
+	config.set_value("market", "rival_prices", rival_prices)
+	config.set_value("market", "rival_market_shares", rival_market_shares)
 	config.set_value("world", "buildings", PackedStringArray(buildings))
 	var error := config.save(SAVE_PATH)
 	if error != OK and is_instance_valid(message_label):
@@ -502,6 +546,8 @@ func _load_game() -> void:
 	market_demand = int(config.get_value("market", "demand", market_demand))
 	market_competition = int(config.get_value("market", "competition", market_competition))
 	market_trend = str(config.get_value("market", "trend", market_trend))
+	rival_prices = config.get_value("market", "rival_prices", rival_prices)
+	rival_market_shares = config.get_value("market", "rival_market_shares", rival_market_shares)
 	var saved: PackedStringArray = config.get_value("world", "buildings", PackedStringArray())
 	if saved.size() == PLOT_COUNT:
 		buildings = Array(saved)
