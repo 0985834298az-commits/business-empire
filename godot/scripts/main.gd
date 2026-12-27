@@ -131,6 +131,8 @@ var assets_label: Label
 var delivery_label: Label
 var market_label: Label
 var player_price_label: Label
+var pricing_strategy_option: OptionButton
+var pricing_strategies: Dictionary = {}
 var marketing_label: Label
 var rivals_label: Label
 var city_option: OptionButton
@@ -353,6 +355,14 @@ func _build_interface() -> void:
 	raise_price.pressed.connect(_change_player_price.bind(5))
 	price_row.add_child(raise_price)
 	side_box.add_child(price_row)
+	pricing_strategy_option = OptionButton.new()
+	pricing_strategy_option.custom_minimum_size = Vector2(0, 38)
+	pricing_strategy_option.add_item("Ручна ціна", 0)
+	pricing_strategy_option.add_item("За ціною ринку", 1)
+	pricing_strategy_option.add_item("Конкурентна · −$5", 2)
+	pricing_strategy_option.add_item("Преміум · +$5", 3)
+	pricing_strategy_option.item_selected.connect(_on_pricing_strategy_selected)
+	side_box.add_child(pricing_strategy_option)
 	var marketing_button := Button.new()
 	marketing_button.text = "Реклама · $300 / 3 дні"
 	marketing_button.custom_minimum_size = Vector2(0, 40)
@@ -614,6 +624,7 @@ func _take_loan(amount: int) -> void:
 	_save_game()
 
 func _finish_day() -> void:
+	_apply_pricing_strategy()
 	var income := 0
 	var expenses := workers * 50 + technicians * 70 + sales_managers * 60 + trucks * 35 + drivers * 50
 	var loan_payment := mini(loan_daily_payment, loan_balance) if loan_balance > 0 else 0
@@ -1146,6 +1157,7 @@ func _hire_branch_worker() -> void:
 
 func _store_selected_market_state() -> void:
 	market_states[selected_market] = {
+		"pricing_strategy": str(pricing_strategies.get(selected_market, "manual")),
 		"price": market_price,
 		"player_price": player_price,
 		"marketing_days": marketing_days,
@@ -1161,6 +1173,12 @@ func _load_selected_market_state() -> void:
 	var state: Dictionary = market_states.get(selected_market, {})
 	market_price = int(state.get("price", city_data.price))
 	player_price = int(state.get("player_price", city_data.price))
+	pricing_strategies[selected_market] = str(state.get("pricing_strategy", pricing_strategies.get(selected_market, "manual")))
+	if not ["manual", "market", "competitive", "premium"].has(pricing_strategies[selected_market]):
+		pricing_strategies[selected_market] = "manual"
+	if is_instance_valid(pricing_strategy_option):
+		var strategy_ids := ["manual", "market", "competitive", "premium"]
+		pricing_strategy_option.select(strategy_ids.find(pricing_strategies[selected_market]))
 	marketing_days = int(state.get("marketing_days", 0))
 	market_demand = int(state.get("demand", city_data.demand))
 	market_competition = int(state.get("competition", 25))
@@ -1204,6 +1222,27 @@ func _unlock_next_market() -> void:
 		_save_game()
 		return
 	message_label.text = "Усі доступні ринки вже відкриті!"
+
+func _on_pricing_strategy_selected(index: int) -> void:
+	var strategies := ["manual", "market", "competitive", "premium"]
+	if index < 0 or index >= strategies.size():
+		return
+	pricing_strategies[selected_market] = strategies[index]
+	_apply_pricing_strategy()
+	_store_selected_market_state()
+	message_label.text = "Цінову стратегію для %s оновлено." % selected_market
+	_refresh()
+	_save_game()
+
+func _apply_pricing_strategy() -> void:
+	var strategy := str(pricing_strategies.get(selected_market, "manual"))
+	match strategy:
+		"market":
+			player_price = clampi(market_price, 30, 160)
+		"competitive":
+			player_price = clampi(int(round(_rival_average_price())) - 5, 30, 160)
+		"premium":
+			player_price = clampi(maxi(market_price, int(round(_rival_average_price()))) + 5, 30, 160)
 
 func _change_player_price(amount: int) -> void:
 	player_price = clampi(player_price + amount, 30, 160)
@@ -1458,6 +1497,7 @@ func _save_game() -> void:
 	config.set_value("market", "trend", market_trend)
 	config.set_value("expansion", "selected_market", selected_market)
 	config.set_value("expansion", "branch_auto_restock", branch_auto_restock)
+	config.set_value("expansion", "pricing_strategies", pricing_strategies)
 	config.set_value("expansion", "unlocked_markets", PackedStringArray(unlocked_markets))
 	config.set_value("expansion", "tax_rate", market_tax_rate)
 	config.set_value("trade", "pending_export_goods", pending_export_goods)
@@ -1540,6 +1580,7 @@ func _load_game() -> void:
 	market_trend = str(config.get_value("market", "trend", market_trend))
 	selected_market = str(config.get_value("expansion", "selected_market", selected_market))
 	branch_auto_restock = config.get_value("expansion", "branch_auto_restock", {})
+	pricing_strategies = config.get_value("expansion", "pricing_strategies", {})
 	unlocked_markets = Array(config.get_value("expansion", "unlocked_markets", PackedStringArray(["Одеса"])))
 	market_tax_rate = int(config.get_value("expansion", "tax_rate", market_tax_rate))
 	pending_export_goods = int(config.get_value("trade", "pending_export_goods", pending_export_goods))
