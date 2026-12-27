@@ -171,6 +171,7 @@ var start_overlay: Control
 var start_name_input: LineEdit
 var start_continue_button: Button
 var start_new_button: Button
+var start_touch_debug: Label
 var new_game_confirmation: ConfirmationDialog
 var pending_company_name := ""
 
@@ -596,6 +597,12 @@ func _show_start_screen() -> void:
 	new_game_confirmation.dialog_text = "Поточне збереження буде замінено. Створити нову компанію?"
 	new_game_confirmation.confirmed.connect(_create_new_company)
 	start_overlay.add_child(new_game_confirmation)
+	start_touch_debug = _label("Очікую дотик…", 10, Color("#ffcf75"))
+	start_touch_debug.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	start_touch_debug.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	start_touch_debug.offset_top = -28
+	start_touch_debug.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	start_overlay.add_child(start_touch_debug)
 
 func _input(event: InputEvent) -> void:
 	if not is_instance_valid(start_overlay) or not start_overlay.is_visible_in_tree():
@@ -607,12 +614,21 @@ func _input(event: InputEvent) -> void:
 		press_position = event.position
 	if press_position.x < 0.0:
 		return
+	if is_instance_valid(start_touch_debug):
+		start_touch_debug.text = "ДОТИК ОТРИМАНО: %.0f, %.0f" % [press_position.x, press_position.y]
 	if is_instance_valid(start_new_button) and start_new_button.get_global_rect().has_point(press_position):
+		if is_instance_valid(start_touch_debug):
+			start_touch_debug.text += " · НОВА КОМПАНІЯ"
 		_request_new_company()
 		get_viewport().set_input_as_handled()
 	elif is_instance_valid(start_continue_button) and not start_continue_button.disabled and start_continue_button.get_global_rect().has_point(press_position):
+		if is_instance_valid(start_touch_debug):
+			start_touch_debug.text += " · ПРОДОВЖИТИ"
 		_continue_game()
 		get_viewport().set_input_as_handled()
+	else:
+		if is_instance_valid(start_touch_debug):
+			start_touch_debug.text += " · ПОЗА КНОПКАМИ"
 
 func _continue_game() -> void:
 	if is_instance_valid(start_overlay):
