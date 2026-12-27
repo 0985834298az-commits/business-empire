@@ -1132,7 +1132,7 @@ func _refresh() -> void:
 		brand_awareness_label.text = "Впізнаваність %s: %d/100 · кампанія: %d дн." % [brand_name, brand_awareness, brand_campaign_days]
 	if is_instance_valid(brand_campaign_button):
 		brand_campaign_button.disabled = brand_campaign_days > 0
-	stock_label.text = "%d / %d" % [finished_goods, raw_materials]
+	stock_label.text = "Готова продукція: %d од. (база %d · преміум %d · набори %d)\nСировина: %d од." % [finished_goods, int(product_inventory.get("daily", 0)), int(product_inventory.get("premium", 0)), int(product_inventory.get("gift", 0)), raw_materials]
 	workforce_label.text = "%d + %d техн. + %d продажі" % [workers, technicians, sales_managers]
 	assets_label.text = "%d / %d" % [_building_count(), plot_rows * PLOT_COLUMNS]
 	if pending_materials > 0:
@@ -1327,6 +1327,7 @@ func _start_export() -> void:
 	if cash < freight:
 		message_label.text = "Недостатньо коштів на міжнародну доставку: $%s." % _money(freight)
 		return
+	product_inventory[selected_recipe] = int(product_inventory.get(selected_recipe, 0)) - SHIPMENT_UNITS
 	finished_goods -= SHIPMENT_UNITS
 	cash -= freight
 	pending_export_goods = SHIPMENT_UNITS
