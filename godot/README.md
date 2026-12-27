@@ -10,6 +10,7 @@ This is the native Godot 4 game project. The root-level web prototype remains se
 ## Current playable slice
 - Isometric 6×6 city grid with paved perimeter streets, landscaping, street lamps and tap-to-build plots.
 - District scenery now includes a distant city skyline with lit windows, animated street lamps, broken road center markings, and varied trees, benches and flower beds on vacant plots.
+- Business facades have extra identity details: a softly animated MALVA storefront sign and display windows, office flag and changing window lights, warehouse freight crates, and factory tanks and pipework.
 - Building facades include windows and doors; factory chimneys animate smoke while operating.
 - Build shops, warehouses, factories and offices.
 - Choose between local, regional and international suppliers for 25 units of raw material. Each has a different price, base delivery time and chance of a one-day delay.
