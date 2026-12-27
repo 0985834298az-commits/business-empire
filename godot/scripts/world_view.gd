@@ -21,6 +21,7 @@ var active_touch := false
 var animation_clock := 0.0
 var has_factory := false
 var workforce_count := 0
+var fleet_trucks := 0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -33,6 +34,10 @@ func _process(delta: float) -> void:
 
 func set_workforce(value: int) -> void:
 	workforce_count = maxi(0, value)
+	queue_redraw()
+
+func set_fleet(value: int) -> void:
+	fleet_trucks = clampi(value, 0, 12)
 	queue_redraw()
 
 func set_buildings(value: Array) -> void:
@@ -68,7 +73,8 @@ func _draw() -> void:
 	])
 	draw_colored_polygon(road, Color("#293746"))
 	draw_polyline(road + PackedVector2Array([road[0]]), Color("#647383"), 5.0, true)
-	_draw_delivery_van(city_center)
+	for truck_index in range(fleet_trucks):
+		_draw_delivery_van(city_center, truck_index)
 	for row in range(ROWS):
 		for col in range(COLS):
 			var index := row * COLS + col
@@ -98,7 +104,7 @@ func _draw_camera_hint() -> void:
 	var font := ThemeDB.fallback_font
 	draw_string(font, Vector2(12, size.y - 14), "Перетягни карту · колесо / жест — масштаб", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#b7c9d9"))
 
-func _draw_delivery_van(center: Vector2) -> void:
+func _draw_delivery_van(center: Vector2, truck_index: int) -> void:
 	# A small delivery van follows the outer street loop.
 	var path := [
 		center + Vector2(0, -178),
@@ -106,7 +112,7 @@ func _draw_delivery_van(center: Vector2) -> void:
 		center + Vector2(0, 356),
 		center + Vector2(-326, 0)
 	]
-	var progress := fmod(animation_clock * 0.12, 4.0)
+	var progress := fmod(animation_clock * 0.12 + float(truck_index) * 0.19, 4.0)
 	var segment := int(progress)
 	var blend := progress - float(segment)
 	var from_point: Vector2 = path[segment]
@@ -119,7 +125,7 @@ func _draw_delivery_van(center: Vector2) -> void:
 		van_position + direction * 8.0 - side * 5.0,
 		van_position + direction * 8.0 + side * 5.0,
 		van_position - direction * 9.0 + side * 5.0
-	]), Color("#e9bd65"))
+	]), Color("#e9bd65") if truck_index % 2 == 0 else Color("#78b8d8"))
 	draw_circle(van_position - direction * 5.0 + side * 5.0, 2.0, Color("#182433"))
 	draw_circle(van_position + direction * 5.0 + side * 5.0, 2.0, Color("#182433"))
 
