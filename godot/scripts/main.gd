@@ -55,6 +55,13 @@ var market_trend := "стабільний"
 var selected_market := "Одеса"
 var market_states: Dictionary = {}
 var city_branches: Dictionary = {}
+var branch_shipment_destination := ""
+var branch_shipment_units: int = 0
+var branch_shipment_arrival_day: int = 0
+var branch_shipment_freight: int = 0
+var branch_destination_option: OptionButton
+var branch_status_detail_label: Label
+var branch_destinations: Array[String] = []
 var unlocked_markets: Array = ["Одеса"]
 var market_tax_rate: int = 5
 var pending_export_goods: int = 0
@@ -212,6 +219,17 @@ func _build_interface() -> void:
 	branch_status_label = _label("", 11, Color("#9fb1c7"))
 	branch_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	side_box.add_child(branch_status_label)
+	branch_destination_option = OptionButton.new()
+	branch_destination_option.custom_minimum_size = Vector2(0, 38)
+	side_box.add_child(branch_destination_option)
+	var send_branch_goods_button := Button.new()
+	send_branch_goods_button.text = "Відправити 10 од. в інший магазин"
+	send_branch_goods_button.custom_minimum_size = Vector2(0, 40)
+	send_branch_goods_button.pressed.connect(_send_branch_shipment)
+	side_box.add_child(send_branch_goods_button)
+	branch_status_detail_label = _label("", 11, Color("#9fb1c7"))
+	branch_status_detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	side_box.add_child(branch_status_detail_label)
 	var open_branch_button := Button.new()
 	open_branch_button.text = "Відкрити магазин у місті · $2,500"
 	open_branch_button.custom_minimum_size = Vector2(0, 40)
@@ -522,6 +540,15 @@ func _finish_day() -> void:
 		export_destination = ""
 		export_payout = 0
 		export_freight_cost = 0
+	if branch_shipment_units > 0 and day >= branch_shipment_arrival_day:
+		var destination_branch := _get_city_branch(branch_shipment_destination)
+		destination_branch["stock"] = int(destination_branch.get("stock", 0)) + branch_shipment_units
+		city_branches[branch_shipment_destination] = destination_branch
+		delivery_message += " Власний магазин у %s отримав %d од. товару." % [branch_shipment_destination, branch_shipment_units]
+		branch_shipment_units = 0
+		branch_shipment_destination = ""
+		branch_shipment_arrival_day = 0
+		branch_shipment_freight = 0
 	if pending_china_import > 0 and day >= china_import_arrival_day:
 		raw_materials += pending_china_import
 		raw_material_quality = pending_china_quality
@@ -552,6 +579,13 @@ func _refresh() -> void:
 			branch_status_label.text = "Магазин відкритий · запас %d од. · продавці %d · утримання $%d/день" % [int(branch.get("stock", 0)), int(branch.get("workers", 0)), 100 + int(branch.get("workers", 0)) * 50]
 		else:
 			branch_status_label.text = "У цьому місті ще немає твого магазину."
+	if is_instance_valid(branch_destination_option):
+		_refresh_branch_destinations()
+	if is_instance_valid(branch_status_detail_label):
+		if branch_shipment_units > 0:
+			branch_status_detail_label.text = "Відправлення до %s: %d од. · прибуття день %d · логістика $%s" % [branch_shipment_destination, branch_shipment_units, branch_shipment_arrival_day, _money(branch_shipment_freight)]
+		else:
+			branch_status_detail_label.text = "Немає активних міжміських відправлень."
 	if is_instance_valid(export_status_label):
 		if pending_export_goods > 0:
 			export_status_label.text = "У дорозі до %s: %d од. · прибуття день %d · очікувана виручка $%s" % [export_destination, pending_export_goods, export_arrival_day, _money(export_payout)]
@@ -723,6 +757,78 @@ func _start_export() -> void:
 	var gross_payout := SHIPMENT_UNITS * player_price
 	export_payout = gross_payout - int(round(float(gross_payout) * float(market_tax_rate) / 100.0))
 	message_label.text = "Експорт оформлено: %d од. до %s. Доставка %d дн., логістика $%s." % [SHIPMENT_UNITS, selected_market, travel_days, _money(freight)]
+	_refresh()
+	_save_game()
+
+
+func _refresh_branch_destinations() -> void:
+	branch_destination_option.clear()
+	branch_destinations.clear()
+	for city_name in CITY_MARKETS.keys():
+		if city_name == selected_market or not unlocked_markets.has(city_name):
+			continue
+		var branch := _get_city_branch(str(city_name))
+		if bool(branch.get("open", false)):
+			branch_destinations.append(str(city_name))
+			branch_destination_option.add_item(str(city_name))
+	if branch_destinations.is_empty():
+		branch_destination_option.add_item("Немає інших відкритих магазинів")
+		branch_destination_option.disabled = true
+	else:
+		branch_destination_option.disabled = false
+
+func _branch_route_terms(destination: String) -> Dictionary:
+	var country := str(CITY_MARKETS[destination].country)
+	var freight := 200
+	var travel_days := 1
+	match country:
+		"Польща":
+			freight = 250
+			travel_days = 2
+		"Німеччина":
+			freight = 400
+			travel_days = 3
+		"Китай":
+			freight = 700
+			travel_days = 5
+		"США":
+			freight = 1000
+			travel_days = 6
+	return {"freight": freight, "days": travel_days}
+
+func _send_branch_shipment() -> void:
+	if branch_shipment_units > 0:
+		message_label.text = "Спочатку дочекайся прибуття поточного відправлення."
+		return
+	if branch_destinations.is_empty() or branch_destination_option.selected < 0 or branch_destination_option.selected >= branch_destinations.size():
+		message_label.text = "Потрібен інший відкритий магазин як пункт призначення."
+		return
+	var source := _get_city_branch(selected_market)
+	if not bool(source.get("open", false)):
+		message_label.text = "У поточному місті немає відкритого магазину-відправника."
+		return
+	const UNITS := 10
+	if int(source.get("stock", 0)) < UNITS:
+		message_label.text = "У магазині-відправнику потрібно щонайменше 10 одиниць товару."
+		return
+	var destination := branch_destinations[branch_destination_option.selected]
+	var target := _get_city_branch(destination)
+	if int(target.get("stock", 0)) + UNITS > 50:
+		message_label.text = "У магазині %s недостатньо вільного місця." % destination
+		return
+	var route := _branch_route_terms(destination)
+	var freight := int(route.freight)
+	if cash < freight:
+		message_label.text = "Недостатньо коштів на доставку: $%s." % _money(freight)
+		return
+	source["stock"] = int(source.get("stock", 0)) - UNITS
+	city_branches[selected_market] = source
+	cash -= freight
+	branch_shipment_destination = destination
+	branch_shipment_units = UNITS
+	branch_shipment_freight = freight
+	branch_shipment_arrival_day = day + int(route.days)
+	message_label.text = "Відправлено %d од. з %s до %s. У дорозі %d дн.; логістика $%s." % [UNITS, selected_market, destination, int(route.days), _money(freight)]
 	_refresh()
 	_save_game()
 
@@ -1037,6 +1143,10 @@ func _save_game() -> void:
 	_store_selected_market_state()
 	config.set_value("expansion", "market_states", market_states)
 	config.set_value("expansion", "city_branches", city_branches)
+	config.set_value("trade", "branch_shipment_destination", branch_shipment_destination)
+	config.set_value("trade", "branch_shipment_units", branch_shipment_units)
+	config.set_value("trade", "branch_shipment_arrival_day", branch_shipment_arrival_day)
+	config.set_value("trade", "branch_shipment_freight", branch_shipment_freight)
 	config.set_value("world", "buildings", PackedStringArray(buildings))
 	var error := config.save(SAVE_PATH)
 	if error != OK and is_instance_valid(message_label):
@@ -1092,6 +1202,15 @@ func _load_game() -> void:
 	rival_market_shares = config.get_value("market", "rival_market_shares", rival_market_shares)
 	market_states = config.get_value("expansion", "market_states", {})
 	city_branches = config.get_value("expansion", "city_branches", {})
+	branch_shipment_destination = str(config.get_value("trade", "branch_shipment_destination", ""))
+	branch_shipment_units = int(config.get_value("trade", "branch_shipment_units", 0))
+	branch_shipment_arrival_day = int(config.get_value("trade", "branch_shipment_arrival_day", 0))
+	branch_shipment_freight = int(config.get_value("trade", "branch_shipment_freight", 0))
+	if branch_shipment_units > 0 and (not CITY_MARKETS.has(branch_shipment_destination) or not unlocked_markets.has(branch_shipment_destination) or not bool(city_branches.get(branch_shipment_destination, {}).get("open", false))):
+		branch_shipment_destination = ""
+		branch_shipment_units = 0
+		branch_shipment_arrival_day = 0
+		branch_shipment_freight = 0
 	if market_states.is_empty():
 		_store_selected_market_state()
 	else:
