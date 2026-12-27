@@ -22,6 +22,7 @@ var animation_clock := 0.0
 var has_factory := false
 var workforce_count := 0
 var fleet_trucks := 0
+var production_activity := 0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -38,6 +39,10 @@ func set_workforce(value: int) -> void:
 
 func set_fleet(value: int) -> void:
 	fleet_trucks = clampi(value, 0, 12)
+	queue_redraw()
+
+func set_production_activity(value: int) -> void:
+	production_activity = maxi(0, value)
 	queue_redraw()
 
 func set_buildings(value: Array) -> void:
@@ -215,6 +220,15 @@ func _draw_building(c: Vector2, kind: String) -> void:
 		draw_rect(Rect2(c + Vector2(-3, -2), Vector2(7, 13)), Color("#465a6c"))
 	draw_string(ThemeDB.fallback_font, c + Vector2(-17, -3), label, HORIZONTAL_ALIGNMENT_CENTER, 34, 9, Color("#182536"))
 	if kind == "factory":
+		# A working conveyor carries small product cartons across the factory front.
+		if production_activity > 0:
+			var belt_y := c.y + 5
+			draw_line(c + Vector2(-19, belt_y), c + Vector2(19, belt_y), Color("#273c4d"), 3.0)
+			for carton in range(mini(production_activity, 4)):
+				var carton_x := -14.0 + fmod(animation_clock * 18.0 + float(carton) * 9.0, 29.0)
+				var carton_pos := c + Vector2(carton_x, 0)
+				draw_rect(Rect2(carton_pos + Vector2(-3, -7), Vector2(6, 6)), Color("#e2bd78"))
+				draw_line(carton_pos + Vector2(0, -7), carton_pos + Vector2(0, -1), Color("#9d7549"), 1.0)
 		var chimney := c + Vector2(15, -42)
 		draw_rect(Rect2(chimney, Vector2(7, 20)), Color("#596b7a"))
 		draw_rect(Rect2(chimney + Vector2(-2, -2), Vector2(11, 4)), Color("#3e5263"))
