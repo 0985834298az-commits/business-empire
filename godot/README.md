@@ -23,7 +23,7 @@ This is the native Godot 4 game project. The root-level web prototype remains se
 - Three simulated rival retailers adjust their prices and market shares each day; their prices influence your potential sales volume.
 - Expand to eight city markets across Ukraine, Poland, Germany, China and the United States: Odesa, Kyiv, Warsaw, Berlin, Shanghai, Shenzhen, New York and Los Angeles. Each market has an unlock fee, local demand profile, reference price and tax rate; sales are taxed in the selected market.
 - Export 10 units of finished goods to an unlocked international market. Freight cost and travel time depend on destination; the export payout is credited on arrival after local market tax. One export shipment can be active at a time and persists across saves.
-- Import 25 raw-material units from China with a five-day lead time. The order includes goods cost, freight and 10% customs duty; signing an $800 supplier contract reduces goods cost by 15%. Incoming imports reserve warehouse capacity and persist across saves.
+- Import 25 raw-material units from China by choosing among three suppliers with different prices, freight, delivery times, delay risks and material quality. Orders include 10% customs duty; signing an $800 supplier contract reduces goods cost by 15%. Material quality affects factory output. Incoming imports reserve warehouse capacity and persist across saves.
 - Cash, inventory, staff, day and buildings persist locally using ConfigFile.
 
 ## Current balancing rules (prototype values)
