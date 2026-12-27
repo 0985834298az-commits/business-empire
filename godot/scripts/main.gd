@@ -13,6 +13,11 @@ const CHINA_SUPPLIERS := {
 	"standard": {"title": "Pearl River Trading", "goods": 150, "freight": 100, "days": 5, "delay": 0.12, "quality": 1.00},
 	"premium": {"title": "Shanghai Prime", "goods": 210, "freight": 80, "days": 4, "delay": 0.05, "quality": 1.15}
 }
+const PRODUCT_RECIPES := {
+	"daily": {"title": "Базова косметика", "materials": 1, "output": 1, "suggested_price": 75},
+	"premium": {"title": "Преміальний догляд", "materials": 2, "output": 1, "suggested_price": 125},
+	"gift": {"title": "Подарункові набори", "materials": 3, "output": 1, "suggested_price": 190}
+}
 const MARKET_BASE_PRICE := 75
 const RIVAL_NAMES := ["CityMart", "NovaTrade", "MarketPro"]
 const CITY_MARKETS := {
@@ -63,6 +68,9 @@ var selected_china_supplier := "standard"
 var pending_china_supplier := ""
 var pending_china_quality: float = 1.0
 var raw_material_quality: float = 1.0
+var selected_recipe := "daily"
+var factory_upgrade_level: int = 0
+var brand_name := "Northstar Beauty"
 var rival_prices: Dictionary = {"CityMart": 72, "NovaTrade": 79, "MarketPro": 68}
 var rival_market_shares: Dictionary = {"CityMart": 24, "NovaTrade": 18, "MarketPro": 15}
 var company_name := "Northstar Group"
@@ -86,6 +94,8 @@ var city_status_label: Label
 var export_status_label: Label
 var china_import_status_label: Label
 var china_supplier_option: OptionButton
+var recipe_option: OptionButton
+var production_status_label: Label
 var message_label: Label
 var company_label: Label
 var building_buttons: Dictionary = {}
@@ -232,6 +242,22 @@ func _build_interface() -> void:
 		side_box.add_child(supplier_button)
 		supplier_buttons[supplier_id] = supplier_button
 	side_box.add_child(HSeparator.new())
+	side_box.add_child(HSeparator.new())
+	side_box.add_child(_label("ВИРОБНИЦТВО ТА БРЕНД", 14, Color("#ffffff")))
+	recipe_option = OptionButton.new()
+	recipe_option.custom_minimum_size = Vector2(0, 38)
+	for recipe_id in PRODUCT_RECIPES.keys():
+		recipe_option.add_item(str(PRODUCT_RECIPES[recipe_id].title))
+	recipe_option.item_selected.connect(_on_recipe_selected)
+	side_box.add_child(recipe_option)
+	var upgrade_factory_button := Button.new()
+	upgrade_factory_button.text = "Модернізувати фабрики · $1,500"
+	upgrade_factory_button.custom_minimum_size = Vector2(0, 40)
+	upgrade_factory_button.pressed.connect(_upgrade_factories)
+	side_box.add_child(upgrade_factory_button)
+	production_status_label = _label("", 11, Color("#9fb1c7"))
+	production_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	side_box.add_child(production_status_label)
 	side_box.add_child(_label("ІМПОРТ ІЗ КИТАЮ", 14, Color("#ffffff")))
 	china_supplier_option = OptionButton.new()
 	china_supplier_option.custom_minimum_size = Vector2(0, 38)
@@ -379,12 +405,20 @@ func _finish_day() -> void:
 		expenses += int(data.expense)
 		if kind == "factory":
 			factories += 1
+			expenses += factory_upgrade_level * 40
 		elif kind == "shop":
 			shops += 1
-	# Factories consume raw materials and create finished goods.
-	var production_capacity := int(floor(float(factories * (5 + workers * 2)) * raw_material_quality))
-	produced = mini(raw_materials, production_capacity)
-	raw_materials -= produced
+	# Selected recipe determines how many raw-material units each product consumes.
+	var recipe: Dictionary = PRODUCT_RECIPES[selected_recipe]
+	var batches_per_factory := int(floor(float(5 + workers * 2) * (1.0 + float(factory_upgrade_level) * 0.25)))
+	var total_batches := factories * batches_per_factory
+	var material_per_batch := int(recipe.materials)
+	var output_per_batch := int(recipe.output)
+	var possible_batches := int(floor(float(raw_materials) / float(material_per_batch)))
+	var quality_batches := int(floor(float(total_batches) * raw_material_quality))
+	var completed_batches := mini(possible_batches, quality_batches)
+	produced = completed_batches * output_per_batch
+	raw_materials -= completed_batches * material_per_batch
 	finished_goods += produced
 	# Shops sell only goods that have actually been produced.
 	var sales_capacity := shops * (8 + workers)
@@ -453,6 +487,11 @@ func _refresh() -> void:
 			china_import_status_label.text = "Якість сировини: %.0f%% · контракт: %s" % [raw_material_quality * 100.0, "−15%%" if china_contract_active else "немає"]
 	if is_instance_valid(china_supplier_option):
 		china_supplier_option.select(CHINA_SUPPLIERS.keys().find(selected_china_supplier))
+	if is_instance_valid(recipe_option):
+		recipe_option.select(PRODUCT_RECIPES.keys().find(selected_recipe))
+	if is_instance_valid(production_status_label):
+		var recipe_info: Dictionary = PRODUCT_RECIPES[selected_recipe]
+		production_status_label.text = "%s · %d сировини/партію · рекомендована ціна $%d · рівень фабрики %d" % [brand_name, int(recipe_info.materials), int(recipe_info.suggested_price), factory_upgrade_level]
 	if is_instance_valid(city_option):
 		for i in range(CITY_MARKETS.size()):
 			if city_option.get_item_text(i).begins_with(selected_market + " ·"):
@@ -474,6 +513,35 @@ func _refresh() -> void:
 		delivery_label.text = "Немає"
 	_update_world()
 	_refresh_buttons()
+
+func _on_recipe_selected(index: int) -> void:
+	selected_recipe = str(PRODUCT_RECIPES.keys()[index])
+	var recipe: Dictionary = PRODUCT_RECIPES[selected_recipe]
+	player_price = int(recipe.suggested_price)
+	message_label.text = "Обрано продукт: %s. Рекомендована ціна продажу $%d." % [recipe.title, player_price]
+	_refresh()
+	_save_game()
+
+func _upgrade_factories() -> void:
+	var factory_count := 0
+	for kind in buildings:
+		if kind == "factory":
+			factory_count += 1
+	if factory_count == 0:
+		message_label.text = "Спочатку побудуй фабрику."
+		return
+	if factory_upgrade_level >= 3:
+		message_label.text = "Фабрики вже мають максимальний рівень модернізації."
+		return
+	var upgrade_cost := 1500 * (factory_upgrade_level + 1) * factory_count
+	if cash < upgrade_cost:
+		message_label.text = "Модернізація %d фабрик коштує $%s." % [factory_count, _money(upgrade_cost)]
+		return
+	cash -= upgrade_cost
+	factory_upgrade_level += 1
+	message_label.text = "Фабрики модернізовано до рівня %d. Продуктивність +25%%, утримання +$%d/день за фабрику." % [factory_upgrade_level, factory_upgrade_level * 40]
+	_refresh()
+	_save_game()
 
 func _storage_capacity() -> int:
 	var warehouse_count := 0
@@ -781,6 +849,9 @@ func _save_game() -> void:
 	config.set_value("trade", "pending_china_supplier", pending_china_supplier)
 	config.set_value("trade", "pending_china_quality", pending_china_quality)
 	config.set_value("trade", "raw_material_quality", raw_material_quality)
+	config.set_value("production", "selected_recipe", selected_recipe)
+	config.set_value("production", "factory_upgrade_level", factory_upgrade_level)
+	config.set_value("production", "brand_name", brand_name)
 	config.set_value("market", "rival_prices", rival_prices)
 	config.set_value("market", "rival_market_shares", rival_market_shares)
 	config.set_value("world", "buildings", PackedStringArray(buildings))
@@ -824,6 +895,12 @@ func _load_game() -> void:
 	pending_china_supplier = str(config.get_value("trade", "pending_china_supplier", pending_china_supplier))
 	pending_china_quality = float(config.get_value("trade", "pending_china_quality", pending_china_quality))
 	raw_material_quality = float(config.get_value("trade", "raw_material_quality", raw_material_quality))
+	selected_recipe = str(config.get_value("production", "selected_recipe", selected_recipe))
+	factory_upgrade_level = int(config.get_value("production", "factory_upgrade_level", factory_upgrade_level))
+	brand_name = str(config.get_value("production", "brand_name", brand_name))
+	if not PRODUCT_RECIPES.has(selected_recipe):
+		selected_recipe = "daily"
+	factory_upgrade_level = clampi(factory_upgrade_level, 0, 3)
 	if not CHINA_SUPPLIERS.has(selected_china_supplier):
 		selected_china_supplier = "standard"
 	if not CITY_MARKETS.has(selected_market):
