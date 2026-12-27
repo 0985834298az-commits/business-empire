@@ -45,3 +45,8 @@ This is the native Godot 4 game project. The root-level web prototype remains se
 
 ## iOS
 An installable signed iOS app requires Godot export templates and Apple's Xcode/signing workflow. The project is currently a source prototype, not an App Store build.
+
+
+### Independent city market economies
+
+Each unlocked city now retains its own market price, demand, competition pressure, player price, active advertising days, rival prices and rival market shares. Switching between cities restores that city's saved market conditions instead of resetting them to its starting values. Existing saves are migrated using the currently selected market values.
