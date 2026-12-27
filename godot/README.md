@@ -132,3 +132,9 @@ Open branches in two unlocked cities to unlock intercity stock transfers. Purcha
 - At the end of a day, an enabled open branch receives 10 units from central finished-goods stock when its stock is 10 units or fewer.
 - Replenishment respects the 50-unit branch capacity and requires 10 available central units.
 - The setting is stored separately for each city and persists in the save.
+
+### City-specific automatic pricing
+
+- Choose manual pricing, match the local market reference price, undercut the average rival price by $5, or position the product at a $5 premium over the higher of market and rival-average prices.
+- Automatic strategies recalculate the selling price at the start of each in-game day before branch sales.
+- Each city remembers its own pricing strategy and the strategy is preserved in the save; manual pricing remains the default for existing saves.
