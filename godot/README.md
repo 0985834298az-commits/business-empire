@@ -165,3 +165,5 @@ Open branches in two unlocked cities to unlock intercity stock transfers. Purcha
 - Each retail branch tracks customer satisfaction independently. Fair pricing and reliable stock improve loyalty; high prices and stockouts reduce it. Loyalty modifies daily sales potential, appears in the network dashboard, and is saved per city. Competitor market-share movement also responds to how each rival's price compares with the company's offer.
 
 - Retail markets cycle through spring, summer, autumn and winter. Seasonal demand modifiers affect branch sales, and seasonal price pressure feeds into each city's daily market-price movement. City cycles are offset, so markets can experience different seasons at the same time; the season is shown in the city status panel.
+
+- Product quality is calculated from incoming raw-material quality and the selected production-line upgrade level. It is shown in the production panel, modifies retail sales conversion, and influences branch customer satisfaction over time.
