@@ -2,6 +2,7 @@ extends Control
 
 const WorldViewScript = preload("res://scripts/world_view.gd")
 const SAVE_PATH := "user://business_empire_save.cfg"
+const NEW_COMPANY_PATH := "user://business_empire_new_company.cfg"
 const BASE_PLOT_COUNT := 36
 const PLOT_COLUMNS := 6
 const MAX_PLOT_ROWS := 10
@@ -156,16 +157,26 @@ var side_panel: PanelContainer
 var side_scroll: ScrollContainer
 var body_container: BoxContainer
 var root_container: VBoxContainer
+var start_overlay: Control
+var start_name_input: LineEdit
+var new_game_confirmation: ConfirmationDialog
+var pending_company_name := ""
 
 func _ready() -> void:
 	buildings.resize(BASE_PLOT_COUNT)
 	buildings.fill("")
 	_load_game()
+	var pending_config := ConfigFile.new()
+	if pending_config.load(NEW_COMPANY_PATH) == OK:
+		company_name = str(pending_config.get_value("new_game", "company_name", company_name))
+		brand_name = str(pending_config.get_value("new_game", "brand_name", brand_name))
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(NEW_COMPANY_PATH))
 	buildings.resize(plot_rows * PLOT_COLUMNS)
 	_build_interface()
 	get_viewport().size_changed.connect(_adapt_layout)
 	_adapt_layout()
 	_refresh()
+	_show_start_screen()
 
 func _build_interface() -> void:
 	var background := ColorRect.new()
@@ -491,6 +502,90 @@ func _build_interface() -> void:
 	save_button.pressed.connect(_on_save_pressed)
 	side_box.add_child(save_button)
 
+
+func _show_start_screen() -> void:
+	start_overlay = Control.new()
+	start_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	start_overlay.z_index = 100
+	add_child(start_overlay)
+	var dim := ColorRect.new()
+	dim.color = Color(0.025, 0.055, 0.09, 0.94)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	start_overlay.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	start_overlay.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(360, 0)
+	panel.add_theme_stylebox_override("panel", _panel_style())
+	center.add_child(panel)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 14)
+	panel.add_child(content)
+	var title := _label("BUSINESS EMPIRE", 27, Color("#f3f7ff"))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	content.add_child(title)
+	var subtitle := _label("ПОБУДУЙ СВОЮ БІЗНЕС-ІМПЕРІЮ", 12, Color("#8bdcff"))
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	content.add_child(subtitle)
+	var intro := _label("Від першого магазину до міжнародної мережі.\nТвоя стратегія — твої правила.", 13, Color("#c3d2e2"))
+	intro.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(intro)
+	var name_caption := _label("НАЗВА КОМПАНІЇ", 11, Color("#9fb1c7"))
+	content.add_child(name_caption)
+	start_name_input = LineEdit.new()
+	start_name_input.text = company_name
+	start_name_input.placeholder_text = "Наприклад, Northstar Group"
+	start_name_input.custom_minimum_size = Vector2(0, 44)
+	content.add_child(start_name_input)
+	var continue_button := Button.new()
+	continue_button.text = "ПРОДОВЖИТИ ГРУ"
+	continue_button.custom_minimum_size = Vector2(0, 48)
+	continue_button.disabled = not FileAccess.file_exists(SAVE_PATH)
+	continue_button.pressed.connect(_continue_game)
+	content.add_child(continue_button)
+	var new_button := Button.new()
+	new_button.text = "СТВОРИТИ НОВУ КОМПАНІЮ"
+	new_button.custom_minimum_size = Vector2(0, 48)
+	new_button.add_theme_stylebox_override("normal", _button_style(Color("#13865e")))
+	new_button.add_theme_stylebox_override("hover", _button_style(Color("#19a873")))
+	new_button.pressed.connect(_request_new_company)
+	content.add_child(new_button)
+	var footnote := _label("Автозбереження прогресу на цьому пристрої", 10, Color("#8194aa"))
+	footnote.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	content.add_child(footnote)
+	new_game_confirmation = ConfirmationDialog.new()
+	new_game_confirmation.title = "Нова компанія"
+	new_game_confirmation.dialog_text = "Поточне збереження буде замінено. Створити нову компанію?"
+	new_game_confirmation.confirmed.connect(_create_new_company)
+	start_overlay.add_child(new_game_confirmation)
+
+func _continue_game() -> void:
+	if is_instance_valid(start_overlay):
+		start_overlay.queue_free()
+
+func _request_new_company() -> void:
+	pending_company_name = start_name_input.text.strip_edges().left(28)
+	if pending_company_name.is_empty():
+		pending_company_name = "Northstar Group"
+	if FileAccess.file_exists(SAVE_PATH):
+		new_game_confirmation.popup_centered()
+	else:
+		_create_new_company()
+
+func _create_new_company() -> void:
+	var new_config := ConfigFile.new()
+	new_config.set_value("new_game", "company_name", pending_company_name)
+	new_config.set_value("new_game", "brand_name", pending_company_name + " Beauty")
+	var pending_error := new_config.save(NEW_COMPANY_PATH)
+	if pending_error != OK:
+		if is_instance_valid(message_label):
+			message_label.text = "Не вдалося створити нову компанію. Код: %d" % pending_error
+		return
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	get_tree().reload_current_scene()
 
 func _adapt_layout() -> void:
 	var viewport_size := get_viewport_rect().size
