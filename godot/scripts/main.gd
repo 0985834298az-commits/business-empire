@@ -424,11 +424,11 @@ func _build_interface() -> void:
 		supplier_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		supplier_button.pressed.connect(_order_materials.bind(supplier_id))
 		side_box.add_child(supplier_button)
+		supplier_buttons[supplier_id] = supplier_button
 	auto_procurement_button = Button.new()
 	auto_procurement_button.custom_minimum_size = Vector2(0, 40)
 	auto_procurement_button.pressed.connect(_toggle_auto_procurement)
 	side_box.add_child(auto_procurement_button)
-		supplier_buttons[supplier_id] = supplier_button
 	side_box.add_child(HSeparator.new())
 	side_box.add_child(HSeparator.new())
 	side_box.add_child(_label("ВИРОБНИЦТВО ТА БРЕНД", 14, Color("#ffffff")))
