@@ -129,6 +129,7 @@ var stock_label: Label
 var workforce_label: Label
 var assets_label: Label
 var plot_status_label: Label
+var tutorial_label: Label
 var delivery_label: Label
 var market_label: Label
 var player_price_label: Label
@@ -229,6 +230,10 @@ func _build_interface() -> void:
 	side_box.add_theme_constant_override("separation", 9)
 	side.add_child(side_box)
 	side_box.add_child(_label("БУДІВНИЦТВО", 19, Color("#ffffff")))
+	side_box.add_child(_label("ПЕРШІ КРОКИ", 14, Color("#f2c879")))
+	tutorial_label = _label("", 12, Color("#c8d8e8"))
+	tutorial_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	side_box.add_child(tutorial_label)
 	side_box.add_child(_label("ЗЕМЕЛЬНА ЕКСПАНСІЯ", 15, Color("#ffffff")))
 	land_status_label = _label("", 11, Color("#9fb1c7"))
 	land_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -835,8 +840,23 @@ func _finish_day() -> void:
 	_save_game()
 	message_label.text = "День %d · уся мережа: продано %d од. · після податків $%s · податки $%s · витрати $%s · результат %s$%s.%s" % [day - 1, sold, _money(income), _money(tax_amount), _money(expenses), "+" if result >= 0 else "-", _money(absi(result)), delivery_message]
 
+func _objective_line(done: bool, title: String) -> String:
+	return ("✓ " if done else "○ ") + title
+
+func _tutorial_summary() -> String:
+	var shop_built := buildings.has("shop")
+	var factory_built := buildings.has("factory")
+	var materials_ready := raw_materials > 0 or pending_materials > 0 or pending_china_import > 0
+	var team_ready := workers > 0 or technicians > 0
+	var first_day_done := day > 1
+	var completed := int(shop_built) + int(factory_built) + int(materials_ready) + int(team_ready) + int(first_day_done)
+	var next_step := "Побудуй перший магазин" if not shop_built else "Побудуй фабрику" if not factory_built else "Замов сировину у постачальника" if not materials_ready else "Найми першого працівника" if not team_ready else "Заверши перший ігровий день" if not first_day_done else "Перший запуск завершено! Розвивай компанію та відкривай нові ринки."
+	return "Прогрес: %d/5\n%s\n%s\n%s\n%s\n%s\n\nНАСТУПНА ЦІЛЬ\n%s" % [completed, _objective_line(shop_built, "Побудувати магазин"), _objective_line(factory_built, "Побудувати фабрику"), _objective_line(materials_ready, "Забезпечити сировину"), _objective_line(team_ready, "Найняти працівника"), _objective_line(first_day_done, "Завершити перший день"), next_step]
+
 func _refresh() -> void:
 	cash_label.text = "$" + _money(cash)
+	if is_instance_valid(tutorial_label):
+		tutorial_label.text = _tutorial_summary()
 	day_label.text = str(day)
 	reputation_label.text = "%d / 100" % reputation
 	market_label.text = "$%d · %d%%" % [market_price, market_demand]
