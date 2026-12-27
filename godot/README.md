@@ -89,3 +89,10 @@ Open branches in two unlocked cities to unlock intercity stock transfers. Purcha
 - Lifetime totals accumulate gross sales, tax, operating expenses and net operating result across game days.
 - Financial totals are saved and restored with the company save.
 - Operating results include building upkeep, payroll, fleet upkeep, branch upkeep and the selected market's sales tax. Separate trade cashflows are recorded by their own shipment systems.
+
+### Bank loans
+
+- The bank offers one active loan at a time: $5,000 or $15,000.
+- Each loan has a fixed 12% total interest charge and a 20 in-game-day repayment term.
+- Repayments are automatically charged daily and included in the daily financial expense report.
+- The outstanding balance and repayment schedule persist in the save file; a new loan is unavailable until the current one is fully repaid.
