@@ -1101,7 +1101,8 @@ func _refresh() -> void:
 	if is_instance_valid(branch_status_label):
 		var branch: Dictionary = _get_city_branch(selected_market)
 		if bool(branch.get("open", false)):
-			branch_status_label.text = "Магазин відкритий · запас %d од. · продавці %d · утримання $%d/день" % [int(branch.get("stock", 0)), int(branch.get("workers", 0)), 100 + int(branch.get("workers", 0)) * 50]
+			var branch_mix: Dictionary = branch.get("product_stock", {})
+			branch_status_label.text = "Магазин відкритий · база %d / преміум %d / набори %d · продавці %d · $%d/день" % [int(branch_mix.get("daily", 0)), int(branch_mix.get("premium", 0)), int(branch_mix.get("gift", 0)), int(branch.get("workers", 0)), 100 + int(branch.get("workers", 0)) * 50]
 		else:
 			branch_status_label.text = "У цьому місті ще немає твого магазину."
 	if is_instance_valid(network_status_label):
@@ -1653,7 +1654,7 @@ func _change_player_price(amount: int) -> void:
 	_store_selected_market_state()
 	_refresh()
 	_save_game()
-	message_label.text = "Твою ціну продажу змінено на $%d. Для цього міста встановлено ручне керування." % player_price
+	message_label.text = "Ціну «%s» у магазині %s змінено на $%d." % [str(PRODUCT_RECIPES[selected_recipe].title), selected_market, player_price]
 
 func _launch_marketing() -> void:
 	const CAMPAIGN_COST := 300
@@ -1765,7 +1766,7 @@ func _toggle_branch_auto_restock() -> void:
 	_save_game()
 
 func _process_branch_auto_restock() -> void:
-	# Restock after sales so a branch can replenish on the same day its shelf empties.
+	# Replenish every SKU independently after sales, within the shared shelf capacity.
 	for city_variant in CITY_MARKETS.keys():
 		var city_name := str(city_variant)
 		if not bool(branch_auto_restock.get(city_name, false)):
@@ -1775,15 +1776,18 @@ func _process_branch_auto_restock() -> void:
 			continue
 		var stock := int(branch.get("stock", 0))
 		var product_stock: Dictionary = (branch.get("product_stock", {"daily": stock, "premium": 0, "gift": 0}) as Dictionary).duplicate(true)
-		var selected_stock := int(product_stock.get(selected_recipe, 0))
-		if selected_stock > 10 or int(product_inventory.get(selected_recipe, 0)) < 10 or stock + 10 > 50:
-			continue
-		product_stock[selected_recipe] = selected_stock + 10
+		for recipe_variant in PRODUCT_RECIPES.keys():
+			var recipe_id := str(recipe_variant)
+			var sku_stock := int(product_stock.get(recipe_id, 0))
+			if sku_stock > 10 or int(product_inventory.get(recipe_id, 0)) < 10 or stock + 10 > 50:
+				continue
+			product_stock[recipe_id] = sku_stock + 10
+			stock += 10
+			product_inventory[recipe_id] = int(product_inventory.get(recipe_id, 0)) - 10
+			finished_goods -= 10
 		branch["product_stock"] = product_stock
-		branch["stock"] = stock + 10
+		branch["stock"] = stock
 		city_branches[city_name] = branch
-		product_inventory[selected_recipe] = int(product_inventory.get(selected_recipe, 0)) - 10
-		finished_goods -= 10
 
 func _order_materials(supplier_id: String) -> void:
 	if not SUPPLIERS.has(supplier_id):
