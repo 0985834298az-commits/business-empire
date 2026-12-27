@@ -115,6 +115,10 @@ var loan_daily_payment: int = 0
 var loan_days_remaining: int = 0
 var loan_days_total: int = 0
 var brand_name := "Northstar Beauty"
+var brand_awareness: int = 10
+var brand_campaign_days: int = 0
+var brand_campaign_button: Button
+var brand_awareness_label: Label
 var rival_prices: Dictionary = {"CityMart": 72, "NovaTrade": 79, "MarketPro": 68}
 var rival_market_shares: Dictionary = {"CityMart": 24, "NovaTrade": 18, "MarketPro": 15}
 var rival_brand_strength: Dictionary = {"CityMart": 68, "NovaTrade": 76, "MarketPro": 62}
@@ -435,6 +439,13 @@ func _build_interface() -> void:
 	apply_brand_button.custom_minimum_size = Vector2(0, 36)
 	apply_brand_button.pressed.connect(_apply_brand_name)
 	side_box.add_child(apply_brand_button)
+	brand_campaign_button = Button.new()
+	brand_campaign_button.text = "Кампанія бренду · $1,200 / 5 днів"
+	brand_campaign_button.custom_minimum_size = Vector2(0, 40)
+	brand_campaign_button.pressed.connect(_launch_brand_campaign)
+	side_box.add_child(brand_campaign_button)
+	brand_awareness_label = _label("", 11, Color("#9fb1c7"))
+	side_box.add_child(brand_awareness_label)
 	recipe_option = OptionButton.new()
 	recipe_option.custom_minimum_size = Vector2(0, 38)
 	for recipe_id in PRODUCT_RECIPES.keys():
@@ -837,8 +848,9 @@ func _simulate_city_branch_sales(branch: Dictionary) -> int:
 	var loyalty_factor := clampf(0.80 + float(customer_satisfaction) / 250.0, 0.85, 1.20)
 	var product_quality := _product_quality_score()
 	var quality_factor := clampf(0.90 + float(product_quality - 70) / 300.0, 0.80, 1.10)
+	var own_brand_factor := clampf(0.90 + float(brand_awareness) / 500.0, 0.90, 1.10)
 	var segment_factor := _customer_segment_fit(product_quality)
-	var effective_sales := int(floor(float(sales_capacity) * price_factor * demand_factor * competitive_factor * reputation_factor * loyalty_factor * quality_factor * brand_competition_factor * segment_factor))
+	var effective_sales := int(floor(float(sales_capacity) * price_factor * demand_factor * competitive_factor * reputation_factor * loyalty_factor * quality_factor * brand_competition_factor * segment_factor * own_brand_factor))
 	var available_stock := int(branch.get("stock", 0))
 	var city_sold := mini(available_stock, effective_sales)
 	# Customers reward fair prices and reliable stock; shortages and excessive prices erode loyalty.
@@ -947,6 +959,9 @@ func _finish_day() -> void:
 	raw_materials -= completed_batches * material_per_batch
 	finished_goods += produced
 	# Every open city branch trades during each in-game day.
+	if brand_campaign_days > 0:
+		brand_awareness = mini(100, brand_awareness + 2)
+		brand_campaign_days -= 1
 	var retail_result: Dictionary = _simulate_retail_network()
 	sold = int(retail_result.get("sold", 0))
 	var gross_income := int(retail_result.get("gross", 0))
@@ -1101,6 +1116,10 @@ func _refresh() -> void:
 		player_price_label.text = "$%d" % player_price
 	if is_instance_valid(marketing_label):
 		marketing_label.text = "Реклама: ще %d дн." % marketing_days if marketing_days > 0 else "Реклама не активна"
+	if is_instance_valid(brand_awareness_label):
+		brand_awareness_label.text = "Впізнаваність %s: %d/100 · кампанія: %d дн." % [brand_name, brand_awareness, brand_campaign_days]
+	if is_instance_valid(brand_campaign_button):
+		brand_campaign_button.disabled = brand_campaign_days > 0
 	stock_label.text = "%d / %d" % [finished_goods, raw_materials]
 	workforce_label.text = "%d + %d техн. + %d продажі" % [workers, technicians, sales_managers]
 	assets_label.text = "%d / %d" % [_building_count(), plot_rows * PLOT_COLUMNS]
@@ -1117,6 +1136,21 @@ func _refresh() -> void:
 			land_status_label.text = "Територія: %d ділянок · наступні 6 коштують $%s." % [plot_rows * PLOT_COLUMNS, _money(next_cost)]
 	_update_world()
 	_refresh_buttons()
+
+func _launch_brand_campaign() -> void:
+	const CAMPAIGN_COST := 1200
+	if brand_campaign_days > 0:
+		message_label.text = "Кампанія бренду вже триває."
+		return
+	if cash < CAMPAIGN_COST:
+		message_label.text = "Для кампанії бренду потрібно $%s." % _money(CAMPAIGN_COST)
+		return
+	cash -= CAMPAIGN_COST
+	brand_campaign_days = 5
+	brand_awareness = mini(100, brand_awareness + 8)
+	message_label.text = "Кампанію %s запущено. Впізнаваність бренду зростатиме 5 днів." % brand_name
+	_refresh()
+	_save_game()
 
 func _apply_brand_name() -> void:
 	var new_name := brand_name_input.text.strip_edges()
@@ -1832,6 +1866,8 @@ func _save_game() -> void:
 	config.set_value("production", "selected_recipe", selected_recipe)
 	config.set_value("production", "factory_upgrade_level", factory_upgrade_level)
 	config.set_value("production", "brand_name", brand_name)
+	config.set_value("production", "brand_awareness", brand_awareness)
+	config.set_value("production", "brand_campaign_days", brand_campaign_days)
 	config.set_value("market", "rival_prices", rival_prices)
 	config.set_value("market", "rival_market_shares", rival_market_shares)
 	config.set_value("market", "rival_brand_strength", rival_brand_strength)
@@ -1917,6 +1953,8 @@ func _load_game() -> void:
 	selected_recipe = str(config.get_value("production", "selected_recipe", selected_recipe))
 	factory_upgrade_level = int(config.get_value("production", "factory_upgrade_level", factory_upgrade_level))
 	brand_name = str(config.get_value("production", "brand_name", brand_name))
+	brand_awareness = clampi(int(config.get_value("production", "brand_awareness", brand_awareness)), 0, 100)
+	brand_campaign_days = maxi(0, int(config.get_value("production", "brand_campaign_days", 0)))
 	if not PRODUCT_RECIPES.has(selected_recipe):
 		selected_recipe = "daily"
 	factory_upgrade_level = clampi(factory_upgrade_level, 0, 3)
