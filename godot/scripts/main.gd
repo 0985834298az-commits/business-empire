@@ -87,6 +87,7 @@ var pending_china_quality: float = 1.0
 var raw_material_quality: float = 1.0
 var selected_recipe := "daily"
 var factory_upgrade_level: int = 0
+var recipe_upgrade_levels: Dictionary = {"daily": 0, "premium": 0, "gift": 0}
 var production_today: int = 0
 var last_day_gross_revenue: int = 0
 var last_day_tax: int = 0
@@ -382,6 +383,11 @@ func _build_interface() -> void:
 		recipe_option.add_item(str(PRODUCT_RECIPES[recipe_id].title))
 	recipe_option.item_selected.connect(_on_recipe_selected)
 	side_box.add_child(recipe_option)
+	var line_upgrade_button := Button.new()
+	line_upgrade_button.text = "Модернізувати лінію продукту · від $2,500"
+	line_upgrade_button.custom_minimum_size = Vector2(0, 40)
+	line_upgrade_button.pressed.connect(_upgrade_product_line)
+	side_box.add_child(line_upgrade_button)
 	var upgrade_factory_button := Button.new()
 	upgrade_factory_button.text = "Модернізувати фабрики · $1,500"
 	upgrade_factory_button.custom_minimum_size = Vector2(0, 40)
@@ -612,7 +618,8 @@ func _finish_day() -> void:
 			shops += 1
 	# Selected recipe determines how many raw-material units each product consumes.
 	var recipe: Dictionary = PRODUCT_RECIPES[selected_recipe]
-	var batches_per_factory := int(floor(float(5 + workers * 2 + technicians * 3) * (1.0 + float(factory_upgrade_level) * 0.25)))
+	var line_level := int(recipe_upgrade_levels.get(selected_recipe, 0))
+	var batches_per_factory := int(floor(float(5 + workers * 2 + technicians * 3) * (1.0 + float(factory_upgrade_level) * 0.25) * (1.0 + float(line_level) * 0.15)))
 	var total_batches := factories * batches_per_factory
 	var material_per_batch := int(recipe.materials)
 	var output_per_batch := int(recipe.output)
@@ -748,7 +755,7 @@ func _refresh() -> void:
 		recipe_option.select(PRODUCT_RECIPES.keys().find(selected_recipe))
 	if is_instance_valid(production_status_label):
 		var recipe_info: Dictionary = PRODUCT_RECIPES[selected_recipe]
-		production_status_label.text = "%s · %d сировини/партію · рекомендована ціна $%d · рівень фабрики %d · сьогодні випущено %d од." % [brand_name, int(recipe_info.materials), int(recipe_info.suggested_price), factory_upgrade_level, production_today]
+		production_status_label.text = "%s · %d сировини/партію · рекомендована ціна $%d · фабрика %d · лінія %d/3 · сьогодні випущено %d од." % [brand_name, int(recipe_info.materials), int(recipe_info.suggested_price), factory_upgrade_level, int(recipe_upgrade_levels.get(selected_recipe, 0)), production_today]
 	if is_instance_valid(city_option):
 		for i in range(CITY_MARKETS.size()):
 			if city_option.get_item_text(i).begins_with(selected_market + " ·"):
@@ -794,6 +801,29 @@ func _on_recipe_selected(index: int) -> void:
 	var recipe: Dictionary = PRODUCT_RECIPES[selected_recipe]
 	player_price = int(recipe.suggested_price)
 	message_label.text = "Обрано продукт: %s. Рекомендована ціна продажу $%d." % [recipe.title, player_price]
+	_refresh()
+	_save_game()
+
+func _upgrade_product_line() -> void:
+	var factory_count := 0
+	for kind in buildings:
+		if kind == "factory":
+			factory_count += 1
+	if factory_count == 0:
+		message_label.text = "Спочатку побудуй фабрику."
+		return
+	var level := int(recipe_upgrade_levels.get(selected_recipe, 0))
+	if level >= 3:
+		message_label.text = "Виробнича лінія цього продукту вже має максимальний рівень."
+		return
+	var cost := 2500 * (level + 1) * factory_count
+	if cash < cost:
+		message_label.text = "Модернізація лінії коштує $%s." % _money(cost)
+		return
+	cash -= cost
+	recipe_upgrade_levels[selected_recipe] = level + 1
+	var recipe_title: String = str(PRODUCT_RECIPES[selected_recipe].title)
+	message_label.text = "Лінію «%s» модернізовано до рівня %d. Продуктивність цієї лінії +15%%." % [recipe_title, level + 1]
 	_refresh()
 	_save_game()
 
@@ -1318,6 +1348,7 @@ func _save_game() -> void:
 	config.set_value("company", "workers", workers)
 	config.set_value("company", "technicians", technicians)
 	config.set_value("company", "sales_managers", sales_managers)
+	config.set_value("production", "recipe_upgrade_levels", recipe_upgrade_levels)
 	config.set_value("finance", "last_day_gross_revenue", last_day_gross_revenue)
 	config.set_value("finance", "last_day_tax", last_day_tax)
 	config.set_value("finance", "last_day_expenses", last_day_expenses)
@@ -1389,6 +1420,9 @@ func _load_game() -> void:
 	workers = int(config.get_value("company", "workers", workers))
 	technicians = maxi(0, int(config.get_value("company", "technicians", 0)))
 	sales_managers = maxi(0, int(config.get_value("company", "sales_managers", 0)))
+	recipe_upgrade_levels = config.get_value("production", "recipe_upgrade_levels", {"daily": 0, "premium": 0, "gift": 0})
+	for recipe_id in PRODUCT_RECIPES.keys():
+		recipe_upgrade_levels[recipe_id] = clampi(int(recipe_upgrade_levels.get(recipe_id, 0)), 0, 3)
 	last_day_gross_revenue = int(config.get_value("finance", "last_day_gross_revenue", 0))
 	last_day_tax = int(config.get_value("finance", "last_day_tax", 0))
 	last_day_expenses = int(config.get_value("finance", "last_day_expenses", 0))
