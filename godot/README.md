@@ -73,3 +73,4 @@ Open branches in two unlocked cities to unlock intercity stock transfers. Purcha
 - Offices use multi-floor window details.
 - Factories have industrial panels, chimney smoke and a blinking safety light.
 - These are drawn directly in the isometric world and animate without external image assets.
+- Brand reputation now slightly improves or reduces daily branch sales conversion, capped to avoid runaway effects.
