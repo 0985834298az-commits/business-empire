@@ -200,6 +200,23 @@ func _draw_greenery(c: Vector2, index: int) -> void:
 	draw_circle(c + bush_offset, 5.5, Color("#254a37"))
 	draw_circle(c + bush_offset + Vector2(-3, -3), 4.5, bush_color)
 	draw_circle(c + bush_offset + Vector2(3, -2), 4.0, bush_color.lightened(0.12))
+	# Rotate through small landscape props so empty plots feel maintained.
+	if index % 4 == 1:
+		var tree := c + Vector2(-25, -3)
+		draw_line(tree + Vector2(0, 8), tree + Vector2(0, -5), Color("#75563c"), 3.0)
+		draw_circle(tree + Vector2(0, -9), 8.0, Color("#254a37"))
+		draw_circle(tree + Vector2(-4, -12), 5.5, Color("#477d54"))
+		draw_circle(tree + Vector2(4, -11), 5.0, Color("#568d5e"))
+	elif index % 4 == 2:
+		var bench := c + Vector2(-25, 4)
+		draw_rect(Rect2(bench, Vector2(15, 3)), Color("#a77b4c"))
+		draw_line(bench + Vector2(3, 3), bench + Vector2(3, 7), Color("#596b67"), 1.5)
+		draw_line(bench + Vector2(12, 3), bench + Vector2(12, 7), Color("#596b67"), 1.5)
+	else:
+		for flower_index in range(3):
+			var flower := c + Vector2(-27.0 + float(flower_index) * 6.0, 5.0)
+			draw_line(flower, flower + Vector2(0, -5), Color("#8ab47b"), 1.2)
+			draw_circle(flower + Vector2(0, -6), 1.8, Color("#e9c17c") if flower_index % 2 == 0 else Color("#d98c9b"))
 	if index % 7 == 0:
 		var lamp := c + Vector2(-27, -5)
 		draw_line(lamp, lamp + Vector2(0, -16), Color("#9ba9ad"), 2.0)
