@@ -60,3 +60,8 @@ The Godot interface switches to a portrait-first vertical layout on tall/narrow 
 ### City retail branches
 
 Build at least one shop on the isometric map to unlock branch expansion. Open a store in each unlocked city for $2,500; each branch has its own stock (capacity 50 units), up to five local sales staff, and daily operating costs. Transfer goods from the central finished-goods inventory in batches of 10. Branches sell only from their own inventory, and their stock and staffing persist independently by city.
+
+
+### Owned fleet and intercity branch logistics
+
+Open branches in two unlocked cities to unlock intercity stock transfers. Purchase a delivery truck for $3,500 and hire a driver for $500 per person; each truck needs one driver. Trucks cost $35/day to maintain and drivers earn $50/day. A dispatch can carry up to 10 units per truck, limited by the source stock and the destination branch's 50-unit capacity. Freight scales with shipment size and destination country; travel time follows the route. One intercity shipment can be active at a time. Goods are deducted at dispatch, freight is paid immediately, and stock is credited automatically on arrival. Fleet, staff and shipment state persist in local saves.
