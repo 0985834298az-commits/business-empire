@@ -65,3 +65,11 @@ Build at least one shop on the isometric map to unlock branch expansion. Open a 
 ### Owned fleet and intercity branch logistics
 
 Open branches in two unlocked cities to unlock intercity stock transfers. Purchase a delivery truck for $3,500 and hire a driver for $500 per person; each truck needs one driver. Trucks cost $35/day to maintain and drivers earn $50/day. A dispatch can carry up to 10 units per truck, limited by the source stock and the destination branch's 50-unit capacity. Freight scales with shipment size and destination country; travel time follows the route. One intercity shipment can be active at a time. Goods are deducted at dispatch, freight is paid immediately, and stock is credited automatically on arrival. Fleet, staff and shipment state persist in local saves.
+
+### Building visuals
+
+- Retail shops have striped awnings and lit display windows.
+- Warehouses show roller doors, stacked cargo and a moving pallet mover.
+- Offices use multi-floor window details.
+- Factories have industrial panels, chimney smoke and a blinking safety light.
+- These are drawn directly in the isometric world and animate without external image assets.
