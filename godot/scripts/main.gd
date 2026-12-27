@@ -54,6 +54,7 @@ var market_competition: int = 25
 var market_trend := "стабільний"
 var selected_market := "Одеса"
 var market_states: Dictionary = {}
+var city_branches: Dictionary = {}
 var unlocked_markets: Array = ["Одеса"]
 var market_tax_rate: int = 5
 var pending_export_goods: int = 0
@@ -92,6 +93,7 @@ var marketing_label: Label
 var rivals_label: Label
 var city_option: OptionButton
 var city_status_label: Label
+var branch_status_label: Label
 var export_status_label: Label
 var china_import_status_label: Label
 var china_supplier_option: OptionButton
@@ -206,6 +208,25 @@ func _build_interface() -> void:
 	city_status_label = _label("", 11, Color("#9fb1c7"))
 	city_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	side_box.add_child(city_status_label)
+	side_box.add_child(_label("МЕРЕЖА МАГАЗИНІВ", 14, Color("#ffffff")))
+	branch_status_label = _label("", 11, Color("#9fb1c7"))
+	branch_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	side_box.add_child(branch_status_label)
+	var open_branch_button := Button.new()
+	open_branch_button.text = "Відкрити магазин у місті · $2,500"
+	open_branch_button.custom_minimum_size = Vector2(0, 40)
+	open_branch_button.pressed.connect(_open_city_branch)
+	side_box.add_child(open_branch_button)
+	var stock_branch_button := Button.new()
+	stock_branch_button.text = "Поставити 10 товарів у магазин"
+	stock_branch_button.custom_minimum_size = Vector2(0, 40)
+	stock_branch_button.pressed.connect(_stock_city_branch)
+	side_box.add_child(stock_branch_button)
+	var hire_branch_button := Button.new()
+	hire_branch_button.text = "Найняти продавця · $700"
+	hire_branch_button.custom_minimum_size = Vector2(0, 40)
+	hire_branch_button.pressed.connect(_hire_branch_worker)
+	side_box.add_child(hire_branch_button)
 	var export_button := Button.new()
 	export_button.text = "Експортувати 10 од. на цей ринок"
 	export_button.custom_minimum_size = Vector2(0, 42)
@@ -463,15 +484,21 @@ func _finish_day() -> void:
 	produced = completed_batches * output_per_batch
 	raw_materials -= completed_batches * material_per_batch
 	finished_goods += produced
-	# Shops sell only goods that have actually been produced.
-	var sales_capacity := shops * (8 + workers)
-	var price_factor := clampf(1.2 - float(player_price - market_price) / 100.0, 0.30, 1.20)
-	var demand_factor := clampf(float(market_demand) / 70.0, 0.15, 1.25)
-	var rival_average := _rival_average_price()
-	var competitive_factor := clampf(1.0 - float(player_price - rival_average) / 120.0, 0.45, 1.15)
-	var effective_sales := int(floor(float(sales_capacity) * price_factor * demand_factor * competitive_factor))
-	sold = mini(finished_goods, effective_sales)
-	finished_goods -= sold
+	# Each city branch sells only from its own local stock.
+	var branch: Dictionary = _get_city_branch(selected_market)
+	var branch_open := bool(branch.get("open", false))
+	var branch_workers := int(branch.get("workers", 0))
+	if branch_open:
+		expenses += 100 + branch_workers * 50
+		var sales_capacity := 8 + branch_workers
+		var price_factor := clampf(1.2 - float(player_price - market_price) / 100.0, 0.30, 1.20)
+		var demand_factor := clampf(float(market_demand) / 70.0, 0.15, 1.25)
+		var rival_average := _rival_average_price()
+		var competitive_factor := clampf(1.0 - float(player_price - rival_average) / 120.0, 0.45, 1.15)
+		var effective_sales := int(floor(float(sales_capacity) * price_factor * demand_factor * competitive_factor))
+		sold = mini(int(branch.get("stock", 0)), effective_sales)
+		branch["stock"] = int(branch.get("stock", 0)) - sold
+		city_branches[selected_market] = branch
 	var gross_income := sold * player_price
 	var tax_amount := int(round(float(gross_income) * float(market_tax_rate) / 100.0))
 	income = gross_income - tax_amount
@@ -519,6 +546,12 @@ func _refresh() -> void:
 	if is_instance_valid(city_status_label):
 		var city_data: Dictionary = CITY_MARKETS[selected_market]
 		city_status_label.text = "%s · податок %d%% · попит %d%%" % [city_data.country, market_tax_rate, market_demand]
+	if is_instance_valid(branch_status_label):
+		var branch: Dictionary = _get_city_branch(selected_market)
+		if bool(branch.get("open", false)):
+			branch_status_label.text = "Магазин відкритий · запас %d од. · продавці %d · утримання $%d/день" % [int(branch.get("stock", 0)), int(branch.get("workers", 0)), 100 + int(branch.get("workers", 0)) * 50]
+		else:
+			branch_status_label.text = "У цьому місті ще немає твого магазину."
 	if is_instance_valid(export_status_label):
 		if pending_export_goods > 0:
 			export_status_label.text = "У дорозі до %s: %d од. · прибуття день %d · очікувана виручка $%s" % [export_destination, pending_export_goods, export_arrival_day, _money(export_payout)]
@@ -690,6 +723,72 @@ func _start_export() -> void:
 	var gross_payout := SHIPMENT_UNITS * player_price
 	export_payout = gross_payout - int(round(float(gross_payout) * float(market_tax_rate) / 100.0))
 	message_label.text = "Експорт оформлено: %d од. до %s. Доставка %d дн., логістика $%s." % [SHIPMENT_UNITS, selected_market, travel_days, _money(freight)]
+	_refresh()
+	_save_game()
+
+func _get_city_branch(city_name: String) -> Dictionary:
+	if not city_branches.has(city_name):
+		city_branches[city_name] = {"open": false, "stock": 0, "workers": 0}
+	return (city_branches[city_name] as Dictionary).duplicate(true)
+
+func _open_city_branch() -> void:
+	var shop_count := 0
+	for kind in buildings:
+		if kind == "shop":
+			shop_count += 1
+	if shop_count == 0:
+		message_label.text = "Спочатку побудуй магазин на карті міста."
+		return
+	var branch := _get_city_branch(selected_market)
+	if bool(branch.get("open", false)):
+		message_label.text = "У %s твій магазин уже працює." % selected_market
+		return
+	const BRANCH_COST := 2500
+	if cash < BRANCH_COST:
+		message_label.text = "Для відкриття магазину потрібно $%s." % _money(BRANCH_COST)
+		return
+	cash -= BRANCH_COST
+	branch["open"] = true
+	city_branches[selected_market] = branch
+	message_label.text = "Відкрито магазин у місті %s! Щоденне утримання $100." % selected_market
+	_refresh()
+	_save_game()
+
+func _stock_city_branch() -> void:
+	var branch := _get_city_branch(selected_market)
+	if not bool(branch.get("open", false)):
+		message_label.text = "Спочатку відкрий магазин у цьому місті."
+		return
+	const STOCK_UNITS := 10
+	if finished_goods < STOCK_UNITS:
+		message_label.text = "Для поповнення потрібно 10 одиниць готового товару."
+		return
+	if int(branch.get("stock", 0)) + STOCK_UNITS > 50:
+		message_label.text = "На складі магазину максимум 50 одиниць. Спочатку продай частину товару."
+		return
+	finished_goods -= STOCK_UNITS
+	branch["stock"] = int(branch.get("stock", 0)) + STOCK_UNITS
+	city_branches[selected_market] = branch
+	message_label.text = "До магазину в %s доставлено 10 одиниць товару." % selected_market
+	_refresh()
+	_save_game()
+
+func _hire_branch_worker() -> void:
+	var branch := _get_city_branch(selected_market)
+	if not bool(branch.get("open", false)):
+		message_label.text = "Спочатку відкрий магазин у цьому місті."
+		return
+	if int(branch.get("workers", 0)) >= 5:
+		message_label.text = "У магазині вже максимальна команда — 5 продавців."
+		return
+	const HIRING_COST := 700
+	if cash < HIRING_COST:
+		message_label.text = "Для найму продавця потрібно $%s." % _money(HIRING_COST)
+		return
+	cash -= HIRING_COST
+	branch["workers"] = int(branch.get("workers", 0)) + 1
+	city_branches[selected_market] = branch
+	message_label.text = "Продавця найнято в магазин %s. Зарплата $50/день." % selected_market
 	_refresh()
 	_save_game()
 
@@ -937,6 +1036,7 @@ func _save_game() -> void:
 	config.set_value("market", "rival_market_shares", rival_market_shares)
 	_store_selected_market_state()
 	config.set_value("expansion", "market_states", market_states)
+	config.set_value("expansion", "city_branches", city_branches)
 	config.set_value("world", "buildings", PackedStringArray(buildings))
 	var error := config.save(SAVE_PATH)
 	if error != OK and is_instance_valid(message_label):
@@ -991,6 +1091,7 @@ func _load_game() -> void:
 	rival_prices = config.get_value("market", "rival_prices", rival_prices)
 	rival_market_shares = config.get_value("market", "rival_market_shares", rival_market_shares)
 	market_states = config.get_value("expansion", "market_states", {})
+	city_branches = config.get_value("expansion", "city_branches", {})
 	if market_states.is_empty():
 		_store_selected_market_state()
 	else:
