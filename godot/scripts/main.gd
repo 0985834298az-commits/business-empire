@@ -792,10 +792,23 @@ func _network_summary() -> String:
 		return "Мережа ще не має відкритих магазинів."
 	return "МЕРЕЖА: %d магазинів · %d товарів · %d продавців · $%s/день\n%s" % [open_count, total_stock, total_workers, _money(daily_cost), "\n".join(lines)]
 
+func _season_profile() -> Dictionary:
+	# Each market moves through a compact four-season cycle; city offsets prevent identical global timing.
+	var city_offset := CITY_MARKETS.keys().find(selected_market) % 4
+	var season_index := int(floor(float((day + city_offset * 3) % 12) / 3.0))
+	var seasons := [
+		{"name": "Весна", "demand": 1.05, "price": 1},
+		{"name": "Літо", "demand": 0.92, "price": -1},
+		{"name": "Осінь", "demand": 1.12, "price": 2},
+		{"name": "Зима", "demand": 0.96, "price": 0}
+	]
+	return seasons[season_index]
+
 func _simulate_city_branch_sales(branch: Dictionary) -> int:
 	var sales_capacity := 8 + int(branch.get("workers", 0)) + sales_managers * 2
 	var price_factor := clampf(1.2 - float(player_price - market_price) / 100.0, 0.30, 1.20)
-	var demand_factor := clampf(float(market_demand) / 70.0, 0.15, 1.25)
+	var season: Dictionary = _season_profile()
+	var demand_factor := clampf(float(market_demand) / 70.0 * float(season.demand), 0.15, 1.35)
 	var competitive_factor := clampf(1.0 - float(player_price - _rival_average_price()) / 120.0, 0.45, 1.15)
 	var reputation_factor := clampf(0.90 + float(reputation) / 500.0, 0.90, 1.10)
 	var customer_satisfaction := int(branch.get("customer_satisfaction", 65))
@@ -1006,7 +1019,8 @@ func _refresh() -> void:
 		finance_report_label.text = "Останній день: виручка $%s · податки $%s · витрати $%s · чистий результат %s$%s\nЗа весь час: виручка $%s · податки $%s · витрати $%s · результат %s$%s" % [_money(last_day_gross_revenue), _money(last_day_tax), _money(last_day_expenses), "+" if last_day_profit >= 0 else "-", _money(absi(last_day_profit)), _money(lifetime_revenue), _money(lifetime_tax), _money(lifetime_expenses), "+" if lifetime_profit >= 0 else "-", _money(absi(lifetime_profit))]
 	if is_instance_valid(city_status_label):
 		var city_data: Dictionary = CITY_MARKETS[selected_market]
-		city_status_label.text = "%s · податок %d%% · попит %d%%" % [city_data.country, market_tax_rate, market_demand]
+		var season: Dictionary = _season_profile()
+		city_status_label.text = "%s · %s · податок %d%% · попит %d%%" % [city_data.country, season.name, market_tax_rate, market_demand]
 	if is_instance_valid(branch_auto_restock_button):
 		branch_auto_restock_button.text = "Автопоповнення %s: %s · партія 10" % [selected_market, "УВІМКНЕНО" if bool(branch_auto_restock.get(selected_market, false)) else "вимкнено"]
 	if is_instance_valid(branch_status_label):
@@ -1554,6 +1568,7 @@ func _update_market() -> void:
 	_update_rivals()
 	# Demand and competitor pressure shift the market price once per in-game day.
 	var demand_shift := 0
+	var season: Dictionary = _season_profile()
 	if marketing_days > 0:
 		market_demand = mini(100, market_demand + 5)
 		marketing_days -= 1
@@ -1563,7 +1578,7 @@ func _update_market() -> void:
 		demand_shift = -3
 	var competition_shift := -2 if market_competition >= 60 else (2 if market_competition <= 20 else 0)
 	var random_shift := randi_range(-2, 2)
-	market_price = clampi(market_price + demand_shift + competition_shift + random_shift, 40, 130)
+	market_price = clampi(market_price + demand_shift + competition_shift + int(season.price) + random_shift, 40, 130)
 	market_demand = clampi(market_demand + randi_range(-8, 8), 10, 100)
 	market_competition = clampi(market_competition + randi_range(-5, 5), 5, 90)
 	if market_price > MARKET_BASE_PRICE + 8:
