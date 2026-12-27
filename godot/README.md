@@ -157,3 +157,5 @@ Open branches in two unlocked cities to unlock intercity stock transfers. Purcha
 - Each branch keeps its own last-day sales, revenue, tax, and operating result plus cumulative units sold, revenue, tax, and profit; the network panel displays current sales and branch operating result alongside lifetime revenue.
 
 - The in-game HUD uses color-accented KPI cards for capital, stock, reputation, team, assets, deliveries and market conditions, plus a prominent live day indicator; the layout adapts card density and typography to mobile screens.
+
+- Plot interaction highlights the tile under the mouse, outlines the selected plot, and displays its plot number. Selecting an occupied plot reports the building type and its baseline daily income and maintenance cost; touch selection remains supported on mobile.
