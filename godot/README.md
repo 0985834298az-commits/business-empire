@@ -125,3 +125,10 @@ Open branches in two unlocked cities to unlock intercity stock transfers. Purcha
 - When enabled, the company orders a 25-unit domestic batch once available raw materials fall to 8 units or fewer.
 - The system uses the regional supplier by default, respects cash, warehouse capacity and existing deliveries, and applies normal delivery time and delay chance.
 - The setting and pending order are preserved in the save.
+
+### Automatic retail branch replenishment
+
+- Each city branch has its own automatic replenishment toggle.
+- At the end of a day, an enabled open branch receives 10 units from central finished-goods stock when its stock is 10 units or fewer.
+- Replenishment respects the 50-unit branch capacity and requires 10 available central units.
+- The setting is stored separately for each city and persists in the save.
