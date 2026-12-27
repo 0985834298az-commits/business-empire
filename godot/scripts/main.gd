@@ -530,7 +530,9 @@ func _finish_day() -> void:
 		var demand_factor := clampf(float(market_demand) / 70.0, 0.15, 1.25)
 		var rival_average := _rival_average_price()
 		var competitive_factor := clampf(1.0 - float(player_price - rival_average) / 120.0, 0.45, 1.15)
-		var effective_sales := int(floor(float(sales_capacity) * price_factor * demand_factor * competitive_factor))
+		# Brand reputation modestly affects customer conversion, within a safe cap.
+		var reputation_factor := clampf(0.90 + float(reputation) / 500.0, 0.90, 1.10)
+		var effective_sales := int(floor(float(sales_capacity) * price_factor * demand_factor * competitive_factor * reputation_factor))
 		sold = mini(int(branch.get("stock", 0)), effective_sales)
 		branch["stock"] = int(branch.get("stock", 0)) - sold
 		city_branches[selected_market] = branch
