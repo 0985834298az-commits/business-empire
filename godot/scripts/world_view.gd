@@ -181,10 +181,31 @@ func _draw_building(c: Vector2, kind: String) -> void:
 	draw_colored_polygon(PackedVector2Array([top, left, front, right]), roof)
 	draw_line(top, left, Color("#f4e4cf"), 1.5)
 	draw_line(top, right, Color("#f4e4cf"), 1.5)
-	# Front facade details: illuminated windows and a visible entrance.
-	draw_rect(Rect2(c + Vector2(-14, -9), Vector2(6, 7)), Color("#f7d98b"))
-	draw_rect(Rect2(c + Vector2(7, -9), Vector2(6, 7)), Color("#f7d98b"))
-	draw_rect(Rect2(c + Vector2(-3, -2), Vector2(7, 13)), Color("#755640"))
+	# Facade details vary by business type so plots read clearly at phone scale.
+	if kind == "shop":
+		draw_rect(Rect2(c + Vector2(-17, -13), Vector2(34, 5)), Color("#f0c36e"))
+		for stripe in range(4):
+			draw_line(c + Vector2(-14 + stripe * 9, -13), c + Vector2(-14 + stripe * 9, -8), Color("#9d5944"), 1.8)
+		draw_rect(Rect2(c + Vector2(-14, -7), Vector2(28, 6)), Color("#9ed4e8"))
+		draw_line(c + Vector2(0, -7), c + Vector2(0, -1), Color("#527b91"), 1.2)
+		draw_rect(Rect2(c + Vector2(-3, -2), Vector2(7, 13)), Color("#755640"))
+	elif kind == "warehouse":
+		draw_rect(Rect2(c + Vector2(-14, -14), Vector2(28, 15)), Color("#6c604b"))
+		draw_rect(Rect2(c + Vector2(-11, -12), Vector2(22, 11)), Color("#c9b88f"))
+		for slat in range(4):
+			draw_line(c + Vector2(-10, -10 + slat * 2.5), c + Vector2(10, -10 + slat * 2.5), Color("#8b7654"), 1.0)
+		draw_rect(Rect2(c + Vector2(-20, -2), Vector2(5, 5)), Color("#b88950"))
+		draw_rect(Rect2(c + Vector2(15, -2), Vector2(5, 5)), Color("#d1a45e"))
+	elif kind == "office":
+		for floor in range(3):
+			for window in range(3):
+				draw_rect(Rect2(c + Vector2(-15 + window * 11, -22 + floor * 6), Vector2(6, 4)), Color("#d9f1fa"))
+		draw_rect(Rect2(c + Vector2(-3, -2), Vector2(7, 13)), Color("#496783"))
+	elif kind == "factory":
+		draw_rect(Rect2(c + Vector2(-17, -13), Vector2(34, 6)), Color("#526b80"))
+		for panel in range(4):
+			draw_rect(Rect2(c + Vector2(-14 + panel * 9, -12), Vector2(5, 4)), Color("#e4b96b"))
+		draw_rect(Rect2(c + Vector2(-3, -2), Vector2(7, 13)), Color("#465a6c"))
 	draw_string(ThemeDB.fallback_font, c + Vector2(-17, -3), label, HORIZONTAL_ALIGNMENT_CENTER, 34, 9, Color("#182536"))
 	if kind == "factory":
 		var chimney := c + Vector2(15, -42)
@@ -194,6 +215,8 @@ func _draw_building(c: Vector2, kind: String) -> void:
 			var phase := animation_clock * 1.5 + float(puff) * 1.7
 			var smoke_pos := chimney + Vector2(4 + sin(phase) * 5.0, -8.0 - float(puff) * 10.0 - fmod(animation_clock * 9.0 + float(puff) * 8.0, 12.0))
 			draw_circle(smoke_pos, 3.5 + float(puff), Color(0.78, 0.84, 0.88, 0.38 - float(puff) * 0.08))
+		var warning_light := Color("#f5c76a") if int(animation_clock * 2.0) % 2 == 0 else Color("#bd6a58")
+		draw_circle(c + Vector2(21, -37), 2.2, warning_light)
 
 func _select_plot_at(screen_point: Vector2) -> void:
 	var point := _screen_to_world(screen_point)
