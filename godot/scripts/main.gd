@@ -1245,10 +1245,15 @@ func _apply_pricing_strategy() -> void:
 			player_price = clampi(maxi(market_price, int(round(_rival_average_price()))) + 5, 30, 160)
 
 func _change_player_price(amount: int) -> void:
+	# A direct price edit always returns this city to manual control.
+	pricing_strategies[selected_market] = "manual"
+	if is_instance_valid(pricing_strategy_option):
+		pricing_strategy_option.select(0)
 	player_price = clampi(player_price + amount, 30, 160)
+	_store_selected_market_state()
 	_refresh()
 	_save_game()
-	message_label.text = "Твою ціну продажу змінено на $%d. Висока ціна може зменшити попит." % player_price
+	message_label.text = "Твою ціну продажу змінено на $%d. Для цього міста встановлено ручне керування." % player_price
 
 func _launch_marketing() -> void:
 	const CAMPAIGN_COST := 300
@@ -1348,17 +1353,20 @@ func _toggle_branch_auto_restock() -> void:
 	_save_game()
 
 func _process_branch_auto_restock() -> void:
-	if not bool(branch_auto_restock.get(selected_market, false)):
-		return
-	var branch: Dictionary = _get_city_branch(selected_market)
-	if not bool(branch.get("open", false)):
-		return
-	var stock := int(branch.get("stock", 0))
-	if stock > 10 or finished_goods < 10 or stock + 10 > 50:
-		return
-	branch["stock"] = stock + 10
-	city_branches[selected_market] = branch
-	finished_goods -= 10
+	# Process every city independently; the selected market must not decide
+	# which enabled stores receive their daily replenishment.
+	for city_name in CITY_MARKETS.keys():
+		if not bool(branch_auto_restock.get(city_name, false)):
+			continue
+		var branch: Dictionary = _get_city_branch(city_name)
+		if not bool(branch.get("open", false)):
+			continue
+		var stock := int(branch.get("stock", 0))
+		if stock > 10 or finished_goods < 10 or stock + 10 > 50:
+			continue
+		branch["stock"] = stock + 10
+		city_branches[city_name] = branch
+		finished_goods -= 10
 
 func _order_materials(supplier_id: String) -> void:
 	if not SUPPLIERS.has(supplier_id):
