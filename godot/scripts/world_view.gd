@@ -4,6 +4,7 @@ signal plot_selected(index: int)
 
 const COLS := 6
 const ROWS := 6
+var plot_rows: int = ROWS
 const TILE_W := 92.0
 const TILE_H := 46.0
 const MIN_ZOOM := 0.65
@@ -45,6 +46,10 @@ func set_production_activity(value: int) -> void:
 	production_activity = maxi(0, value)
 	queue_redraw()
 
+func set_plot_rows(value: int) -> void:
+	plot_rows = clampi(value, ROWS, 10)
+	queue_redraw()
+
 func set_buildings(value: Array) -> void:
 	buildings = value.duplicate()
 	has_factory = buildings.has("factory")
@@ -80,7 +85,7 @@ func _draw() -> void:
 	draw_polyline(road + PackedVector2Array([road[0]]), Color("#647383"), 5.0, true)
 	for truck_index in range(fleet_trucks):
 		_draw_delivery_van(city_center, truck_index)
-	for row in range(ROWS):
+	for row in range(plot_rows):
 		for col in range(COLS):
 			var index := row * COLS + col
 			var c := Vector2(size.x * 0.5, 42.0) + _center_for(row, col)
