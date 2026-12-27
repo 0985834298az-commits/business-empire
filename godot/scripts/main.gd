@@ -5,7 +5,7 @@ const SAVE_PATH := "user://business_empire_save.cfg"
 const BASE_PLOT_COUNT := 36
 const PLOT_COLUMNS := 6
 const MAX_PLOT_ROWS := 10
-const LAND_ROW_COSTS := [8000, 14000]
+const LAND_ROW_COSTS := [8000, 14000, 22000, 32000]
 const SUPPLIERS := {
 	"local": {"title": "Місцевий", "price": 650, "days": 1, "delay_chance": 0.03},
 	"regional": {"title": "Регіональний", "price": 450, "days": 2, "delay_chance": 0.10},
