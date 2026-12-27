@@ -118,6 +118,7 @@ var brand_name := "Northstar Beauty"
 var rival_prices: Dictionary = {"CityMart": 72, "NovaTrade": 79, "MarketPro": 68}
 var rival_market_shares: Dictionary = {"CityMart": 24, "NovaTrade": 18, "MarketPro": 15}
 var rival_brand_strength: Dictionary = {"CityMart": 68, "NovaTrade": 76, "MarketPro": 62}
+var customer_segments: Dictionary = {"budget": 45, "mainstream": 40, "premium": 15}
 var company_name := "Northstar Group"
 var selected_kind := "shop"
 var selected_plot: int = -1
@@ -809,6 +810,17 @@ func _product_quality_score() -> int:
 	var line_level := int(recipe_upgrade_levels.get(selected_recipe, 0))
 	return clampi(int(round(70.0 + (raw_material_quality - 1.0) * 45.0 + line_level * 5.0)), 40, 100)
 
+func _customer_segment_fit(product_quality: int) -> float:
+	# City customer mix: value, mainstream and premium shoppers.
+	var budget_share := float(customer_segments.get("budget", 45)) / 100.0
+	var mainstream_share := float(customer_segments.get("mainstream", 40)) / 100.0
+	var premium_share := float(customer_segments.get("premium", 15)) / 100.0
+	var price_position := float(player_price - market_price)
+	var budget_fit := clampf(1.0 - price_position / 70.0, 0.35, 1.25)
+	var mainstream_fit := clampf(1.0 - absf(price_position) / 100.0, 0.55, 1.05)
+	var premium_fit := clampf(0.75 + float(product_quality - 60) / 100.0 + maxf(price_position, 0.0) / 150.0, 0.45, 1.25)
+	return clampf(budget_share * budget_fit + mainstream_share * mainstream_fit + premium_share * premium_fit, 0.60, 1.15)
+
 func _simulate_city_branch_sales(branch: Dictionary) -> int:
 	var sales_capacity := 8 + int(branch.get("workers", 0)) + sales_managers * 2
 	var price_factor := clampf(1.2 - float(player_price - market_price) / 100.0, 0.30, 1.20)
@@ -825,7 +837,8 @@ func _simulate_city_branch_sales(branch: Dictionary) -> int:
 	var loyalty_factor := clampf(0.80 + float(customer_satisfaction) / 250.0, 0.85, 1.20)
 	var product_quality := _product_quality_score()
 	var quality_factor := clampf(0.90 + float(product_quality - 70) / 300.0, 0.80, 1.10)
-	var effective_sales := int(floor(float(sales_capacity) * price_factor * demand_factor * competitive_factor * reputation_factor * loyalty_factor * quality_factor * brand_competition_factor))
+	var segment_factor := _customer_segment_fit(product_quality)
+	var effective_sales := int(floor(float(sales_capacity) * price_factor * demand_factor * competitive_factor * reputation_factor * loyalty_factor * quality_factor * brand_competition_factor * segment_factor))
 	var available_stock := int(branch.get("stock", 0))
 	var city_sold := mini(available_stock, effective_sales)
 	# Customers reward fair prices and reliable stock; shortages and excessive prices erode loyalty.
@@ -1442,7 +1455,8 @@ func _store_selected_market_state() -> void:
 		"trend": market_trend,
 		"rival_prices": rival_prices.duplicate(true),
 		"rival_market_shares": rival_market_shares.duplicate(true),
-		"rival_brand_strength": rival_brand_strength.duplicate(true)
+		"rival_brand_strength": rival_brand_strength.duplicate(true),
+		"customer_segments": customer_segments.duplicate(true)
 	}
 
 func _load_selected_market_state() -> void:
@@ -1463,6 +1477,7 @@ func _load_selected_market_state() -> void:
 	rival_prices = (state.get("rival_prices", {"CityMart": 72, "NovaTrade": 79, "MarketPro": 68}) as Dictionary).duplicate(true)
 	rival_market_shares = (state.get("rival_market_shares", {"CityMart": 24, "NovaTrade": 18, "MarketPro": 15}) as Dictionary).duplicate(true)
 	rival_brand_strength = (state.get("rival_brand_strength", {"CityMart": 68, "NovaTrade": 76, "MarketPro": 62}) as Dictionary).duplicate(true)
+	customer_segments = (state.get("customer_segments", {"budget": 45, "mainstream": 40, "premium": 15}) as Dictionary).duplicate(true)
 	_store_selected_market_state()
 
 func _on_market_selected(index: int) -> void:
@@ -1820,6 +1835,7 @@ func _save_game() -> void:
 	config.set_value("market", "rival_prices", rival_prices)
 	config.set_value("market", "rival_market_shares", rival_market_shares)
 	config.set_value("market", "rival_brand_strength", rival_brand_strength)
+	config.set_value("market", "customer_segments", customer_segments)
 	_store_selected_market_state()
 	config.set_value("expansion", "market_states", market_states)
 	config.set_value("expansion", "city_branches", city_branches)
@@ -1911,6 +1927,7 @@ func _load_game() -> void:
 	rival_prices = config.get_value("market", "rival_prices", rival_prices)
 	rival_market_shares = config.get_value("market", "rival_market_shares", rival_market_shares)
 	rival_brand_strength = config.get_value("market", "rival_brand_strength", rival_brand_strength)
+	customer_segments = config.get_value("market", "customer_segments", customer_segments)
 	market_states = config.get_value("expansion", "market_states", {})
 	city_branches = config.get_value("expansion", "city_branches", {})
 	branch_shipment_destination = str(config.get_value("trade", "branch_shipment_destination", ""))
