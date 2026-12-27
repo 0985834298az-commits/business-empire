@@ -43,6 +43,8 @@ var reputation: int = 10
 var raw_materials: int = 0
 var finished_goods: int = 0
 var workers: int = 0
+var technicians: int = 0
+var sales_managers: int = 0
 var pending_materials: int = 0
 var materials_arrival_day: int = 0
 var pending_supplier := ""
@@ -366,6 +368,16 @@ func _build_interface() -> void:
 	worker_button.custom_minimum_size = Vector2(0, 42)
 	worker_button.pressed.connect(_hire_worker)
 	side_box.add_child(worker_button)
+	var technician_button := Button.new()
+	technician_button.text = "Найняти технолога · $900"
+	technician_button.custom_minimum_size = Vector2(0, 40)
+	technician_button.pressed.connect(_hire_technician)
+	side_box.add_child(technician_button)
+	var sales_manager_button := Button.new()
+	sales_manager_button.text = "Найняти менеджера продажів · $800"
+	sales_manager_button.custom_minimum_size = Vector2(0, 40)
+	sales_manager_button.pressed.connect(_hire_sales_manager)
+	side_box.add_child(sales_manager_button)
 	message_label = _label("Обрано: Магазин. Натисни на вільну клітинку.", 13, Color("#b9c9da"))
 	message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	side_box.add_child(message_label)
@@ -493,7 +505,7 @@ func _on_plot_selected(index: int) -> void:
 
 func _finish_day() -> void:
 	var income := 0
-	var expenses := workers * 50 + trucks * 35 + drivers * 50
+	var expenses := workers * 50 + technicians * 70 + sales_managers * 60 + trucks * 35 + drivers * 50
 	var produced := 0
 	var sold := 0
 	var factories := 0
@@ -510,7 +522,7 @@ func _finish_day() -> void:
 			shops += 1
 	# Selected recipe determines how many raw-material units each product consumes.
 	var recipe: Dictionary = PRODUCT_RECIPES[selected_recipe]
-	var batches_per_factory := int(floor(float(5 + workers * 2) * (1.0 + float(factory_upgrade_level) * 0.25)))
+	var batches_per_factory := int(floor(float(5 + workers * 2 + technicians * 3) * (1.0 + float(factory_upgrade_level) * 0.25)))
 	var total_batches := factories * batches_per_factory
 	var material_per_batch := int(recipe.materials)
 	var output_per_batch := int(recipe.output)
@@ -527,7 +539,7 @@ func _finish_day() -> void:
 	var branch_workers := int(branch.get("workers", 0))
 	if branch_open:
 		expenses += 100 + branch_workers * 50
-		var sales_capacity := 8 + branch_workers
+		var sales_capacity := 8 + branch_workers + sales_managers * 2
 		var price_factor := clampf(1.2 - float(player_price - market_price) / 100.0, 0.30, 1.20)
 		var demand_factor := clampf(float(market_demand) / 70.0, 0.15, 1.25)
 		var rival_average := _rival_average_price()
@@ -638,7 +650,7 @@ func _refresh() -> void:
 	if is_instance_valid(marketing_label):
 		marketing_label.text = "Реклама: ще %d дн." % marketing_days if marketing_days > 0 else "Реклама не активна"
 	stock_label.text = "%d / %d" % [finished_goods, raw_materials]
-	workforce_label.text = str(workers)
+	workforce_label.text = "%d + %d техн. + %d продажі" % [workers, technicians, sales_managers]
 	assets_label.text = "%d / %d" % [_building_count(), PLOT_COUNT]
 	if pending_materials > 0:
 		var supplier_title: String = str(SUPPLIERS.get(pending_supplier, {}).get("title", "Постачальник"))
@@ -1119,6 +1131,28 @@ func _hire_worker() -> void:
 	_refresh()
 	_save_game()
 
+func _hire_technician() -> void:
+	const HIRING_COST := 900
+	if cash < HIRING_COST:
+		message_label.text = "Недостатньо коштів для найму технолога."
+		return
+	cash -= HIRING_COST
+	technicians += 1
+	message_label.text = "Технолог найнятий. Він додає 3 виробничі партії на фабрику та коштує $70/день."
+	_refresh()
+	_save_game()
+
+func _hire_sales_manager() -> void:
+	const HIRING_COST := 800
+	if cash < HIRING_COST:
+		message_label.text = "Недостатньо коштів для найму менеджера продажів."
+		return
+	cash -= HIRING_COST
+	sales_managers += 1
+	message_label.text = "Менеджер продажів найнятий. Місткість продажів +2 од./день та зарплата $60/день."
+	_refresh()
+	_save_game()
+
 func _refresh_buttons() -> void:
 	for kind in building_buttons:
 		var button: Button = building_buttons[kind]
@@ -1164,6 +1198,8 @@ func _save_game() -> void:
 	config.set_value("company", "raw_materials", raw_materials)
 	config.set_value("company", "finished_goods", finished_goods)
 	config.set_value("company", "workers", workers)
+	config.set_value("company", "technicians", technicians)
+	config.set_value("company", "sales_managers", sales_managers)
 	config.set_value("company", "pending_materials", pending_materials)
 	config.set_value("company", "materials_arrival_day", materials_arrival_day)
 	config.set_value("company", "pending_supplier", pending_supplier)
@@ -1219,6 +1255,8 @@ func _load_game() -> void:
 	raw_materials = int(config.get_value("company", "raw_materials", raw_materials))
 	finished_goods = int(config.get_value("company", "finished_goods", finished_goods))
 	workers = int(config.get_value("company", "workers", workers))
+	technicians = maxi(0, int(config.get_value("company", "technicians", 0)))
+	sales_managers = maxi(0, int(config.get_value("company", "sales_managers", 0)))
 	pending_materials = int(config.get_value("company", "pending_materials", pending_materials))
 	materials_arrival_day = int(config.get_value("company", "materials_arrival_day", materials_arrival_day))
 	pending_supplier = str(config.get_value("company", "pending_supplier", pending_supplier))
