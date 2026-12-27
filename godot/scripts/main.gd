@@ -2,7 +2,10 @@ extends Control
 
 const WorldViewScript = preload("res://scripts/world_view.gd")
 const SAVE_PATH := "user://business_empire_save.cfg"
-const PLOT_COUNT := 36
+const BASE_PLOT_COUNT := 36
+const PLOT_COLUMNS := 6
+const MAX_PLOT_ROWS := 10
+const LAND_ROW_COSTS := [8000, 14000]
 const SUPPLIERS := {
 	"local": {"title": "Місцевий", "price": 650, "days": 1, "delay_chance": 0.03},
 	"regional": {"title": "Регіональний", "price": 450, "days": 2, "delay_chance": 0.10},
@@ -107,6 +110,8 @@ var company_name := "Northstar Group"
 var selected_kind := "shop"
 var selected_plot: int = -1
 var buildings: Array = []
+var plot_rows: int = 6
+var land_status_label: Label
 var world_view: Control
 var cash_label: Label
 var day_label: Label
@@ -139,9 +144,10 @@ var body_container: BoxContainer
 var root_container: VBoxContainer
 
 func _ready() -> void:
-	buildings.resize(PLOT_COUNT)
+	buildings.resize(BASE_PLOT_COUNT)
 	buildings.fill("")
 	_load_game()
+	buildings.resize(plot_rows * PLOT_COLUMNS)
 	_build_interface()
 	get_viewport().size_changed.connect(_adapt_layout)
 	_adapt_layout()
@@ -210,6 +216,15 @@ func _build_interface() -> void:
 	side_box.add_theme_constant_override("separation", 9)
 	side.add_child(side_box)
 	side_box.add_child(_label("БУДІВНИЦТВО", 19, Color("#ffffff")))
+	side_box.add_child(_label("ЗЕМЕЛЬНА ЕКСПАНСІЯ", 15, Color("#ffffff")))
+	land_status_label = _label("", 11, Color("#9fb1c7"))
+	land_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	side_box.add_child(land_status_label)
+	var expand_land_button := Button.new()
+	expand_land_button.text = "Придбати наступну ділянку землі"
+	expand_land_button.custom_minimum_size = Vector2(0, 42)
+	expand_land_button.pressed.connect(_expand_land)
+	side_box.add_child(expand_land_button)
 	side_box.add_child(_label("Обери споруду, потім вільну ділянку.", 13, Color("#a9b9ca")))
 	for kind in ["shop", "warehouse", "factory", "office"]:
 		var data: Dictionary = BUILDINGS[kind]
@@ -516,7 +531,28 @@ func _on_building_chosen(kind: String) -> void:
 	message_label.text = "Обрано: %s. Вартість $%s. Тепер натисни на вільну ділянку." % [data.title, _money(data.cost)]
 	_refresh_buttons()
 
+func _expand_land() -> void:
+	if plot_rows >= MAX_PLOT_ROWS:
+		message_label.text = "Територію вже розширено до максимального розміру."
+		return
+	var cost := int(LAND_ROW_COSTS[plot_rows - 6])
+	if cash < cost:
+		message_label.text = "Для придбання наступних 6 ділянок потрібно $%s." % _money(cost)
+		return
+	cash -= cost
+	plot_rows += 1
+	buildings.resize(plot_rows * PLOT_COLUMNS)
+	for i in range(BASE_PLOT_COUNT, buildings.size()):
+		if buildings[i] == null:
+			buildings[i] = ""
+	message_label.text = "Придбано 6 нових земельних ділянок. Тепер доступно %d місць для будівництва." % buildings.size()
+	_update_world()
+	_refresh()
+	_save_game()
+
 func _on_plot_selected(index: int) -> void:
+	if index < 0 or index >= buildings.size():
+		return
 	selected_plot = index
 	if buildings[index] != "":
 		message_label.text = "Ця ділянка вже зайнята. Обери іншу."
@@ -726,12 +762,18 @@ func _refresh() -> void:
 		marketing_label.text = "Реклама: ще %d дн." % marketing_days if marketing_days > 0 else "Реклама не активна"
 	stock_label.text = "%d / %d" % [finished_goods, raw_materials]
 	workforce_label.text = "%d + %d техн. + %d продажі" % [workers, technicians, sales_managers]
-	assets_label.text = "%d / %d" % [_building_count(), PLOT_COUNT]
+	assets_label.text = "%d / %d" % [_building_count(), plot_rows * PLOT_COLUMNS]
 	if pending_materials > 0:
 		var supplier_title: String = str(SUPPLIERS.get(pending_supplier, {}).get("title", "Постачальник"))
 		delivery_label.text = "%s · %d од. · д.%d" % [supplier_title, pending_materials, materials_arrival_day]
 	else:
 		delivery_label.text = "Немає"
+	if is_instance_valid(land_status_label):
+		if plot_rows >= MAX_PLOT_ROWS:
+			land_status_label.text = "Максимальна територія: %d ділянок." % (plot_rows * PLOT_COLUMNS)
+		else:
+			var next_cost := int(LAND_ROW_COSTS[plot_rows - 6])
+			land_status_label.text = "Територія: %d ділянок · наступні 6 коштують $%s." % [plot_rows * PLOT_COLUMNS, _money(next_cost)]
 	_update_world()
 	_refresh_buttons()
 
@@ -1328,6 +1370,7 @@ func _save_game() -> void:
 	config.set_value("fleet", "trucks", trucks)
 	config.set_value("fleet", "drivers", drivers)
 	config.set_value("world", "buildings", PackedStringArray(buildings))
+	config.set_value("world", "plot_rows", plot_rows)
 	var error := config.save(SAVE_PATH)
 	if error != OK and is_instance_valid(message_label):
 		message_label.text = "Не вдалося зберегти гру. Код помилки: %s" % error
@@ -1413,9 +1456,14 @@ func _load_game() -> void:
 	else:
 		_load_selected_market_state()
 	market_tax_rate = int(CITY_MARKETS[selected_market].tax)
+	plot_rows = clampi(int(config.get_value("world", "plot_rows", 6)), 6, MAX_PLOT_ROWS)
 	var saved: PackedStringArray = config.get_value("world", "buildings", PackedStringArray())
-	if saved.size() == PLOT_COUNT:
+	if saved.size() >= BASE_PLOT_COUNT:
 		buildings = Array(saved)
+	buildings.resize(plot_rows * PLOT_COLUMNS)
+	for i in range(buildings.size()):
+		if buildings[i] == null:
+			buildings[i] = ""
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
