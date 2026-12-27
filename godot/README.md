@@ -8,6 +8,7 @@ This is the native Godot 4 game project. The root-level web prototype remains se
 3. Run the project (F6/F5).
 
 ## Current playable slice
+- A branded start screen lets players continue an existing local save or create a new company with a chosen name; starting over asks for confirmation before replacing the current save.
 - Isometric 6×6 city grid with paved perimeter streets, landscaping, street lamps and tap-to-build plots.
 - The construction panel identifies the selected plot by number, row and position, and updates its occupancy/building type immediately after placement.
 - A first-company onboarding checklist tracks five starter milestones—shop, factory, raw-material supply, first employee and first completed day—and highlights the next objective.
