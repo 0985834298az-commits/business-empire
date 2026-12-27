@@ -21,6 +21,7 @@ This is the native Godot 4 game project. The root-level web prototype remains se
 - Set your own retail price; prices above the market reference can reduce sales volume, while lower prices can attract more buyers.
 - Launch a three-day marketing campaign for $300 to temporarily boost demand.
 - Three simulated rival retailers adjust their prices and market shares each day; their prices influence your potential sales volume.
+- Expand to four city markets: Odesa, Kyiv, Warsaw and Berlin. Each market has an unlock fee, local demand profile and tax rate; sales are taxed in the selected market.
 - Cash, inventory, staff, day and buildings persist locally using ConfigFile.
 
 ## Current balancing rules (prototype values)
@@ -35,7 +36,7 @@ This is the native Godot 4 game project. The root-level web prototype remains se
 - Expand rival businesses with locations, inventory, product categories and more detailed market-share competition.
 - Add machinery upgrades and production recipes.
 - Add responsive portrait/landscape mobile UI and touch camera controls.
-- Add country markets, taxation, trade and export systems.
+- Add persistent independent market conditions, country-specific business permits, branches, cross-border logistics and export systems.
 
 ## iOS
 An installable signed iOS app requires Godot export templates and Apple's Xcode/signing workflow. The project is currently a source prototype, not an App Store build.
