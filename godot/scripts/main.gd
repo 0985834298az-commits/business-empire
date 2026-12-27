@@ -82,6 +82,7 @@ var pending_china_quality: float = 1.0
 var raw_material_quality: float = 1.0
 var selected_recipe := "daily"
 var factory_upgrade_level: int = 0
+var production_today: int = 0
 var brand_name := "Northstar Beauty"
 var rival_prices: Dictionary = {"CityMart": 72, "NovaTrade": 79, "MarketPro": 68}
 var rival_market_shares: Dictionary = {"CityMart": 24, "NovaTrade": 18, "MarketPro": 15}
@@ -517,6 +518,7 @@ func _finish_day() -> void:
 	var quality_batches := int(floor(float(total_batches) * raw_material_quality))
 	var completed_batches := mini(possible_batches, quality_batches)
 	produced = completed_batches * output_per_batch
+	production_today = produced
 	raw_materials -= completed_batches * material_per_batch
 	finished_goods += produced
 	# Each city branch sells only from its own local stock.
@@ -623,7 +625,7 @@ func _refresh() -> void:
 		recipe_option.select(PRODUCT_RECIPES.keys().find(selected_recipe))
 	if is_instance_valid(production_status_label):
 		var recipe_info: Dictionary = PRODUCT_RECIPES[selected_recipe]
-		production_status_label.text = "%s · %d сировини/партію · рекомендована ціна $%d · рівень фабрики %d" % [brand_name, int(recipe_info.materials), int(recipe_info.suggested_price), factory_upgrade_level]
+		production_status_label.text = "%s · %d сировини/партію · рекомендована ціна $%d · рівень фабрики %d · сьогодні випущено %d од." % [brand_name, int(recipe_info.materials), int(recipe_info.suggested_price), factory_upgrade_level, production_today]
 	if is_instance_valid(city_option):
 		for i in range(CITY_MARKETS.size()):
 			if city_option.get_item_text(i).begins_with(selected_market + " ·"):
@@ -1128,6 +1130,7 @@ func _update_world() -> void:
 		world_view.set_buildings(buildings)
 		world_view.set_workforce(workers)
 		world_view.set_fleet(trucks)
+		world_view.set_production_activity(production_today)
 
 func _building_count() -> int:
 	var count := 0
