@@ -62,6 +62,9 @@ var branch_shipment_freight: int = 0
 var branch_destination_option: OptionButton
 var branch_status_detail_label: Label
 var branch_destinations: Array[String] = []
+var trucks: int = 0
+var drivers: int = 0
+var fleet_status_label: Label
 var unlocked_markets: Array = ["Одеса"]
 var market_tax_rate: int = 5
 var pending_export_goods: int = 0
@@ -230,6 +233,20 @@ func _build_interface() -> void:
 	branch_status_detail_label = _label("", 11, Color("#9fb1c7"))
 	branch_status_detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	side_box.add_child(branch_status_detail_label)
+	side_box.add_child(_label("ВЛАСНИЙ АВТОПАРК", 14, Color("#ffffff")))
+	var buy_truck_button := Button.new()
+	buy_truck_button.text = "Придбати вантажівку · $3,500"
+	buy_truck_button.custom_minimum_size = Vector2(0, 40)
+	buy_truck_button.pressed.connect(_buy_truck)
+	side_box.add_child(buy_truck_button)
+	var hire_driver_button := Button.new()
+	hire_driver_button.text = "Найняти водія · $500"
+	hire_driver_button.custom_minimum_size = Vector2(0, 40)
+	hire_driver_button.pressed.connect(_hire_driver)
+	side_box.add_child(hire_driver_button)
+	fleet_status_label = _label("", 11, Color("#9fb1c7"))
+	fleet_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	side_box.add_child(fleet_status_label)
 	var open_branch_button := Button.new()
 	open_branch_button.text = "Відкрити магазин у місті · $2,500"
 	open_branch_button.custom_minimum_size = Vector2(0, 40)
@@ -475,7 +492,7 @@ func _on_plot_selected(index: int) -> void:
 
 func _finish_day() -> void:
 	var income := 0
-	var expenses := workers * 50
+	var expenses := workers * 50 + trucks * 35 + drivers * 50
 	var produced := 0
 	var sold := 0
 	var factories := 0
@@ -586,6 +603,8 @@ func _refresh() -> void:
 			branch_status_detail_label.text = "Відправлення до %s: %d од. · прибуття день %d · логістика $%s" % [branch_shipment_destination, branch_shipment_units, branch_shipment_arrival_day, _money(branch_shipment_freight)]
 		else:
 			branch_status_detail_label.text = "Немає активних міжміських відправлень."
+	if is_instance_valid(fleet_status_label):
+		fleet_status_label.text = "Вантажівки: %d · водії: %d/%d · утримання: $%d/день · місткість: %d од." % [trucks, drivers, trucks, trucks * 35 + drivers * 50, trucks * 10]
 	if is_instance_valid(export_status_label):
 		if pending_export_goods > 0:
 			export_status_label.text = "У дорозі до %s: %d од. · прибуття день %d · очікувана виручка $%s" % [export_destination, pending_export_goods, export_arrival_day, _money(export_payout)]
@@ -761,6 +780,31 @@ func _start_export() -> void:
 	_save_game()
 
 
+func _buy_truck() -> void:
+	const COST := 3500
+	if cash < COST:
+		message_label.text = "Для придбання вантажівки потрібно $%s." % _money(COST)
+		return
+	cash -= COST
+	trucks += 1
+	message_label.text = "Вантажівку придбано. Потрібно найняти водія; утримання $35/день."
+	_refresh()
+	_save_game()
+
+func _hire_driver() -> void:
+	const COST := 500
+	if trucks <= drivers:
+		message_label.text = "Спочатку придбай вантажівку без водія."
+		return
+	if cash < COST:
+		message_label.text = "Для найму водія потрібно $%s." % _money(COST)
+		return
+	cash -= COST
+	drivers += 1
+	message_label.text = "Водія найнято. Зарплата $50/день."
+	_refresh()
+	_save_game()
+
 func _refresh_branch_destinations() -> void:
 	branch_destination_option.clear()
 	branch_destinations.clear()
@@ -807,28 +851,31 @@ func _send_branch_shipment() -> void:
 	if not bool(source.get("open", false)):
 		message_label.text = "У поточному місті немає відкритого магазину-відправника."
 		return
-	const UNITS := 10
-	if int(source.get("stock", 0)) < UNITS:
-		message_label.text = "У магазині-відправнику потрібно щонайменше 10 одиниць товару."
+	if trucks <= 0 or drivers <= 0:
+		message_label.text = "Для перевезень потрібні власна вантажівка та водій."
+		return
+	var units := mini(trucks * 10, int(source.get("stock", 0)))
+	if units <= 0:
+		message_label.text = "У магазині-відправнику немає товару для перевезення."
 		return
 	var destination := branch_destinations[branch_destination_option.selected]
 	var target := _get_city_branch(destination)
-	if int(target.get("stock", 0)) + UNITS > 50:
+	if int(target.get("stock", 0)) + units > 50:
 		message_label.text = "У магазині %s недостатньо вільного місця." % destination
 		return
 	var route := _branch_route_terms(destination)
-	var freight := int(route.freight)
+	var freight := int(ceil(float(route.freight) * float(units) / 10.0))
 	if cash < freight:
 		message_label.text = "Недостатньо коштів на доставку: $%s." % _money(freight)
 		return
-	source["stock"] = int(source.get("stock", 0)) - UNITS
+	source["stock"] = int(source.get("stock", 0)) - units
 	city_branches[selected_market] = source
 	cash -= freight
 	branch_shipment_destination = destination
-	branch_shipment_units = UNITS
+	branch_shipment_units = units
 	branch_shipment_freight = freight
 	branch_shipment_arrival_day = day + int(route.days)
-	message_label.text = "Відправлено %d од. з %s до %s. У дорозі %d дн.; логістика $%s." % [UNITS, selected_market, destination, int(route.days), _money(freight)]
+	message_label.text = "Відправлено %d од. з %s до %s. У дорозі %d дн.; логістика $%s." % [units, selected_market, destination, int(route.days), _money(freight)]
 	_refresh()
 	_save_game()
 
@@ -1148,6 +1195,8 @@ func _save_game() -> void:
 	config.set_value("trade", "branch_shipment_units", branch_shipment_units)
 	config.set_value("trade", "branch_shipment_arrival_day", branch_shipment_arrival_day)
 	config.set_value("trade", "branch_shipment_freight", branch_shipment_freight)
+	config.set_value("fleet", "trucks", trucks)
+	config.set_value("fleet", "drivers", drivers)
 	config.set_value("world", "buildings", PackedStringArray(buildings))
 	var error := config.save(SAVE_PATH)
 	if error != OK and is_instance_valid(message_label):
@@ -1207,6 +1256,8 @@ func _load_game() -> void:
 	branch_shipment_units = int(config.get_value("trade", "branch_shipment_units", 0))
 	branch_shipment_arrival_day = int(config.get_value("trade", "branch_shipment_arrival_day", 0))
 	branch_shipment_freight = int(config.get_value("trade", "branch_shipment_freight", 0))
+	trucks = maxi(0, int(config.get_value("fleet", "trucks", 0)))
+	drivers = clampi(int(config.get_value("fleet", "drivers", 0)), 0, trucks)
 	if branch_shipment_units > 0 and (not CITY_MARKETS.has(branch_shipment_destination) or not unlocked_markets.has(branch_shipment_destination) or not bool(city_branches.get(branch_shipment_destination, {}).get("open", false))):
 		branch_shipment_destination = ""
 		branch_shipment_units = 0
