@@ -722,7 +722,12 @@ func _on_plot_selected(index: int) -> void:
 	selected_plot = index
 	_update_plot_status()
 	if buildings[index] != "":
-		message_label.text = "Ця ділянка вже зайнята. Обери іншу."
+		var occupied_kind := str(buildings[index])
+		var occupied_data: Dictionary = BUILDINGS.get(occupied_kind, {})
+		var occupied_title := str(occupied_data.get("title", "Будівля"))
+		var daily_expense := int(occupied_data.get("expense", 0))
+		var daily_income := int(occupied_data.get("income", 0))
+		message_label.text = "%s · ділянка #%d · утримання $%s/день · базовий дохід $%s/день. Обери вільну ділянку для нового будівництва." % [occupied_title, index + 1, _money(daily_expense), _money(daily_income)]
 		return
 	if selected_kind == "":
 		message_label.text = "Спочатку обери споруду праворуч."
