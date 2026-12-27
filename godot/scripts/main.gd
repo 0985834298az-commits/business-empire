@@ -102,8 +102,10 @@ var message_label: Label
 var company_label: Label
 var building_buttons: Dictionary = {}
 var supplier_buttons: Dictionary = {}
-var stats_container: HBoxContainer
+var stats_container: GridContainer
 var side_panel: PanelContainer
+var side_scroll: ScrollContainer
+var body_container: BoxContainer
 var root_container: VBoxContainer
 
 func _ready() -> void:
@@ -139,9 +141,11 @@ func _build_interface() -> void:
 	header.add_child(_label("ІГРОВИЙ ДЕНЬ", 13, Color("#9fb1c7")))
 	day_label = _label(str(day), 22, Color("#ffffff"))
 	header.add_child(day_label)
-	var stats := HBoxContainer.new()
+	var stats := GridContainer.new()
 	stats_container = stats
-	stats.add_theme_constant_override("separation", 10)
+	stats.columns = 4
+	stats.add_theme_constant_override("h_separation", 8)
+	stats.add_theme_constant_override("v_separation", 6)
 	root.add_child(stats)
 	cash_label = _stat_card(stats, "КАПІТАЛ", "$10,000", Color("#50dda8"))
 	stock_label = _stat_card(stats, "ТОВАРИ / СИРОВИНА", "0 / 0", Color("#e9f1fa"))
@@ -150,7 +154,9 @@ func _build_interface() -> void:
 	assets_label = _stat_card(stats, "БІЗНЕСИ", "0 / 36", Color("#b7a3ff"))
 	delivery_label = _stat_card(stats, "ДОСТАВКА", "Немає", Color("#f2c879"))
 	market_label = _stat_card(stats, "ЦІНА / ПОПИТ", "$75 / 70", Color("#50dda8"))
-	var body := HBoxContainer.new()
+	var body := BoxContainer.new()
+	body_container = body
+	body.vertical = false
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 12)
 	root.add_child(body)
@@ -159,10 +165,17 @@ func _build_interface() -> void:
 	world_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	world_view.plot_selected.connect(_on_plot_selected)
 	body.add_child(world_view)
+	side_scroll = ScrollContainer.new()
+	side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	side_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	side_scroll.custom_minimum_size = Vector2(300, 0)
+	side_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(side_scroll)
 	var side := PanelContainer.new()
 	side_panel = side
 	side.custom_minimum_size = Vector2(300, 0)
-	body.add_child(side)
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side_scroll.add_child(side)
 	var side_box := VBoxContainer.new()
 	side_box.add_theme_constant_override("separation", 9)
 	side.add_child(side_box)
@@ -319,21 +332,39 @@ func _build_interface() -> void:
 
 func _adapt_layout() -> void:
 	var viewport_size := get_viewport_rect().size
+	var portrait := viewport_size.x < viewport_size.y
 	var compact := viewport_size.x < 1050.0 or viewport_size.y < 650.0
+	if is_instance_valid(body_container):
+		body_container.vertical = portrait
+		body_container.add_theme_constant_override("separation", 8 if compact else 12)
+	if is_instance_valid(stats_container):
+		stats_container.columns = 2 if portrait else (4 if compact else 7)
+		stats_container.add_theme_constant_override("h_separation", 5 if compact else 10)
+		stats_container.add_theme_constant_override("v_separation", 5 if compact else 8)
+	if is_instance_valid(side_scroll):
+		side_scroll.custom_minimum_size = Vector2(0, 360) if portrait else Vector2(285 if compact else 310, 0)
+		side_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL if portrait else Control.SIZE_SHRINK_END
+		side_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	if is_instance_valid(side_panel):
-		side_panel.custom_minimum_size.x = 235.0 if compact else 300.0
+		side_panel.custom_minimum_size = Vector2(0, 0) if portrait else Vector2(285 if compact else 310, 0)
+		side_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if is_instance_valid(world_view):
-		world_view.custom_minimum_size = Vector2(360, 250) if compact else Vector2(560, 430)
+		if portrait:
+			world_view.custom_minimum_size = Vector2(0, clampf(viewport_size.y * 0.42, 250.0, 390.0))
+			world_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			world_view.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		else:
+			world_view.custom_minimum_size = Vector2(360, 250) if compact else Vector2(560, 430)
+			world_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			world_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	if is_instance_valid(root_container):
-		root_container.add_theme_constant_override("separation", 6 if compact else 10)
-		root_container.add_theme_constant_override("margin_left", 8 if compact else 18)
-		root_container.add_theme_constant_override("margin_right", 8 if compact else 18)
+		root_container.add_theme_constant_override("separation", 5 if compact else 10)
+		root_container.add_theme_constant_override("margin_left", 7 if compact else 18)
+		root_container.add_theme_constant_override("margin_right", 7 if compact else 18)
 		root_container.add_theme_constant_override("margin_top", 6 if compact else 14)
 		root_container.add_theme_constant_override("margin_bottom", 6 if compact else 14)
-	if is_instance_valid(stats_container):
-		stats_container.add_theme_constant_override("separation", 4 if compact else 10)
 	if is_instance_valid(company_label):
-		company_label.add_theme_font_size_override("font_size", 18 if compact else 25)
+		company_label.add_theme_font_size_override("font_size", 16 if portrait else (18 if compact else 25))
 	if is_instance_valid(message_label):
 		message_label.add_theme_font_size_override("font_size", 11 if compact else 13)
 
@@ -344,7 +375,7 @@ func _label(text: String, font_size: int, color: Color) -> Label:
 	label.add_theme_color_override("font_color", color)
 	return label
 
-func _stat_card(parent: HBoxContainer, title: String, value: String, value_color: Color) -> Label:
+func _stat_card(parent: GridContainer, title: String, value: String, value_color: Color) -> Label:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.add_theme_stylebox_override("panel", _panel_style())
