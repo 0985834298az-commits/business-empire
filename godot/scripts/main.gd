@@ -53,6 +53,7 @@ var market_demand: int = 70
 var market_competition: int = 25
 var market_trend := "стабільний"
 var selected_market := "Одеса"
+var market_states: Dictionary = {}
 var unlocked_markets: Array = ["Одеса"]
 var market_tax_rate: int = 5
 var pending_export_goods: int = 0
@@ -445,6 +446,7 @@ func _finish_day() -> void:
 	income = gross_income - tax_amount
 	var result := income - expenses
 	_update_market()
+	_store_selected_market_state()
 	cash += result
 	day += 1
 	var delivery_message := ""
@@ -660,18 +662,43 @@ func _start_export() -> void:
 	_refresh()
 	_save_game()
 
+func _store_selected_market_state() -> void:
+	market_states[selected_market] = {
+		"price": market_price,
+		"player_price": player_price,
+		"marketing_days": marketing_days,
+		"demand": market_demand,
+		"competition": market_competition,
+		"trend": market_trend,
+		"rival_prices": rival_prices.duplicate(true),
+		"rival_market_shares": rival_market_shares.duplicate(true)
+	}
+
+func _load_selected_market_state() -> void:
+	var city_data: Dictionary = CITY_MARKETS[selected_market]
+	var state: Dictionary = market_states.get(selected_market, {})
+	market_price = int(state.get("price", city_data.price))
+	player_price = int(state.get("player_price", city_data.price))
+	marketing_days = int(state.get("marketing_days", 0))
+	market_demand = int(state.get("demand", city_data.demand))
+	market_competition = int(state.get("competition", 25))
+	market_trend = str(state.get("trend", "стабільний"))
+	rival_prices = (state.get("rival_prices", {"CityMart": 72, "NovaTrade": 79, "MarketPro": 68}) as Dictionary).duplicate(true)
+	rival_market_shares = (state.get("rival_market_shares", {"CityMart": 24, "NovaTrade": 18, "MarketPro": 15}) as Dictionary).duplicate(true)
+	_store_selected_market_state()
+
 func _on_market_selected(index: int) -> void:
 	var city_name := str(CITY_MARKETS.keys()[index])
 	if not unlocked_markets.has(city_name):
 		message_label.text = "Цей ринок ще закритий. Спочатку придбай доступ."
 		city_option.select(CITY_MARKETS.keys().find(selected_market))
 		return
+	_store_selected_market_state()
 	selected_market = city_name
+	_load_selected_market_state()
 	var city_data: Dictionary = CITY_MARKETS[selected_market]
 	market_tax_rate = int(city_data.tax)
-	market_demand = int(city_data.demand)
-	market_price = int(city_data.price)
-	message_label.text = "Тепер ти працюєш на ринку: %s, %s." % [selected_market, city_data.country]
+	message_label.text = "Тепер ти працюєш на ринку: %s, %s. Його ринкові умови збережені окремо." % [selected_market, city_data.country]
 	_refresh()
 	_save_game()
 
@@ -685,11 +712,11 @@ func _unlock_next_market() -> void:
 			message_label.text = "Для виходу на ринок %s потрібно $%s." % [city_name, _money(unlock_cost)]
 			return
 		cash -= unlock_cost
+		_store_selected_market_state()
 		unlocked_markets.append(city_name)
 		selected_market = city_name
+		_load_selected_market_state()
 		market_tax_rate = int(city_data.tax)
-		market_demand = int(city_data.demand)
-		market_price = int(city_data.price)
 		message_label.text = "Вітаємо! Ти відкрив ринок: %s, %s." % [city_name, city_data.country]
 		_refresh()
 		_save_game()
@@ -877,6 +904,8 @@ func _save_game() -> void:
 	config.set_value("production", "brand_name", brand_name)
 	config.set_value("market", "rival_prices", rival_prices)
 	config.set_value("market", "rival_market_shares", rival_market_shares)
+	_store_selected_market_state()
+	config.set_value("expansion", "market_states", market_states)
 	config.set_value("world", "buildings", PackedStringArray(buildings))
 	var error := config.save(SAVE_PATH)
 	if error != OK and is_instance_valid(message_label):
@@ -930,6 +959,12 @@ func _load_game() -> void:
 		selected_market = "Одеса"
 	rival_prices = config.get_value("market", "rival_prices", rival_prices)
 	rival_market_shares = config.get_value("market", "rival_market_shares", rival_market_shares)
+	market_states = config.get_value("expansion", "market_states", {})
+	if market_states.is_empty():
+		_store_selected_market_state()
+	else:
+		_load_selected_market_state()
+	market_tax_rate = int(CITY_MARKETS[selected_market].tax)
 	var saved: PackedStringArray = config.get_value("world", "buildings", PackedStringArray())
 	if saved.size() == PLOT_COUNT:
 		buildings = Array(saved)
