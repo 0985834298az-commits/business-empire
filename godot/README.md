@@ -82,3 +82,10 @@ Open branches in two unlocked cities to unlock intercity stock transfers. Purcha
 - Technicians cost $900 to hire and $70 per day; each adds three production batches per factory per day.
 - Sales managers cost $800 to hire and $60 per day; each adds two units of daily sales capacity to an open city branch.
 - Specialist counts are saved with the company and restored when the game is loaded.
+
+### Financial reporting
+
+- The operations panel shows the latest completed day's gross sales, tax, operating expenses and net operating result.
+- Lifetime totals accumulate gross sales, tax, operating expenses and net operating result across game days.
+- Financial totals are saved and restored with the company save.
+- Operating results include building upkeep, payroll, fleet upkeep, branch upkeep and the selected market's sales tax. Separate trade cashflows are recorded by their own shipment systems.
