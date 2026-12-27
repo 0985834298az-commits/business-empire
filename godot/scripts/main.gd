@@ -655,12 +655,8 @@ func _order_materials(supplier_id: String) -> void:
 		message_label.text = "У тебе вже є замовлення в дорозі."
 		return
 	var supplier: Dictionary = SUPPLIERS[supplier_id]
-	var warehouse_count := 0
-	for kind in buildings:
-		if kind == "warehouse":
-			warehouse_count += 1
-	var storage_capacity := 25 + warehouse_count * 50
-	if raw_materials + 25 > storage_capacity:
+	var storage_capacity := _storage_capacity()
+	if raw_materials + pending_china_import + pending_materials + 25 > storage_capacity:
 		message_label.text = "Недостатньо місця. Побудуй додатковий склад або використай запаси."
 		return
 	var price: int = supplier.price
