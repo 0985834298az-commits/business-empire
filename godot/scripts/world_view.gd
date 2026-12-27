@@ -246,7 +246,7 @@ func _draw_building(c: Vector2, kind: String) -> void:
 
 func _select_plot_at(screen_point: Vector2) -> void:
 	var point := _screen_to_world(screen_point)
-	for row in range(ROWS):
+	for row in range(plot_rows):
 		for col in range(COLS):
 			var center := Vector2(size.x * 0.5, 42.0) + _center_for(row, col)
 			var delta := point - center
