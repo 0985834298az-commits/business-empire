@@ -25,6 +25,8 @@ var has_factory := false
 var workforce_count := 0
 var fleet_trucks := 0
 var production_activity := 0
+var sales_activity := 0
+var logistics_activity := 0
 var company_brand := "NORTHSTAR"
 
 func _ready() -> void:
@@ -52,6 +54,14 @@ func set_fleet(value: int) -> void:
 
 func set_production_activity(value: int) -> void:
 	production_activity = maxi(0, value)
+	queue_redraw()
+
+func set_sales_activity(value: int) -> void:
+	sales_activity = maxi(0, value)
+	queue_redraw()
+
+func set_logistics_activity(value: int) -> void:
+	logistics_activity = maxi(0, value)
 	queue_redraw()
 
 func set_plot_rows(value: int) -> void:
@@ -129,7 +139,7 @@ func _draw() -> void:
 				var plot_font := ThemeDB.fallback_font
 				draw_string(plot_font, c + Vector2(-8, 18), "№%d" % (index + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#e5f5ff"))
 			if index < buildings.size() and buildings[index] != "":
-				_draw_building(c, str(buildings[index]))
+				_draw_building(c, str(buildings[index]), index)
 				if workforce_count > 0 and str(buildings[index]) in ["factory", "shop", "warehouse", "office"]:
 					_draw_workers(c, index)
 			else:
@@ -252,7 +262,7 @@ func _draw_greenery(c: Vector2, index: int) -> void:
 		draw_line(lamp, lamp + Vector2(0, -16), Color("#9ba9ad"), 2.0)
 		draw_circle(lamp + Vector2(0, -18), 3.0, Color("#f4d88a"))
 
-func _draw_building(c: Vector2, kind: String) -> void:
+func _draw_building(c: Vector2, kind: String, plot_index: int) -> void:
 	draw_colored_polygon(PackedVector2Array([
 		c + Vector2(-23, 0), c + Vector2(0, 11), c + Vector2(25, 0), c + Vector2(0, -11)
 	]), Color(0, 0, 0, 0.28))
@@ -295,6 +305,15 @@ func _draw_building(c: Vector2, kind: String) -> void:
 		draw_rect(Rect2(c + Vector2(-13, -28), Vector2(26, 3)), Color(0.96, 0.78, 0.43, sign_glow))
 		var sign_text := company_brand.substr(0, mini(company_brand.length(), 10))
 		draw_string(ThemeDB.fallback_font, c + Vector2(-14, -22), sign_text, HORIZONTAL_ALIGNMENT_CENTER, 28, 5, Color("#f8edcf"))
+		if sales_activity > 0:
+			var shoppers := mini(3, 1 + int(sales_activity / 8))
+			for shopper_index in range(shoppers):
+				var walk_phase := animation_clock * (1.0 + float(shopper_index) * 0.13) + float(plot_index) * 0.7 + float(shopper_index) * 2.1
+				var shopper := c + Vector2(sin(walk_phase) * 19.0, 10.0 + cos(walk_phase * 1.8) * 1.5)
+				draw_line(shopper, shopper + Vector2(0, 5), Color("#26394a"), 1.6)
+				draw_line(shopper + Vector2(0, 2), shopper + Vector2(-2, 6), Color("#26394a"), 1.2)
+				draw_line(shopper + Vector2(0, 2), shopper + Vector2(2, 6), Color("#26394a"), 1.2)
+				draw_circle(shopper + Vector2(0, -2), 2.0, Color("#edc49c") if shopper_index % 2 == 0 else Color("#d9b68e"))
 	elif kind == "warehouse":
 		draw_rect(Rect2(c + Vector2(-14, -14), Vector2(28, 15)), Color("#6c604b"))
 		draw_rect(Rect2(c + Vector2(-11, -12), Vector2(22, 11)), Color("#c9b88f"))
@@ -314,6 +333,10 @@ func _draw_building(c: Vector2, kind: String) -> void:
 		draw_line(mover + Vector2(-3, -2), mover + Vector2(5, -2), Color("#263746"), 1.5)
 		draw_circle(mover + Vector2(-2, 0), 1.8, Color("#263746"))
 		draw_circle(mover + Vector2(4, 0), 1.8, Color("#263746"))
+		if logistics_activity > 0:
+			var beacon := 0.72 + sin(animation_clock * 5.0 + float(plot_index)) * 0.22
+			draw_circle(c + Vector2(24, -24), 5.0, Color(0.95, 0.72, 0.32, 0.18 * beacon))
+			draw_circle(c + Vector2(24, -24), 2.2, Color("#f3c66c"))
 	elif kind == "office":
 		for floor in range(3):
 			for window in range(3):
@@ -353,6 +376,10 @@ func _draw_building(c: Vector2, kind: String) -> void:
 			draw_circle(smoke_pos, 3.5 + float(puff), Color(0.78, 0.84, 0.88, 0.38 - float(puff) * 0.08))
 		var warning_light := Color("#f5c76a") if int(animation_clock * 2.0) % 2 == 0 else Color("#bd6a58")
 		draw_circle(c + Vector2(21, -37), 2.2, warning_light)
+	elif kind == "office":
+		var office_pulse := 0.75 + sin(animation_clock * 1.4 + float(plot_index)) * 0.15
+		draw_circle(c + Vector2(24, -29), 4.0, Color(0.35, 0.78, 0.95, 0.16 * office_pulse))
+		draw_circle(c + Vector2(24, -29), 1.8, Color("#91d5ed"))
 
 func _plot_index_at(screen_point: Vector2) -> int:
 	var point := _screen_to_world(screen_point)
