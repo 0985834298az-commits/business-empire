@@ -169,6 +169,8 @@ var body_container: BoxContainer
 var root_container: VBoxContainer
 var start_overlay: Control
 var start_name_input: LineEdit
+var start_continue_button: Button
+var start_new_button: Button
 var new_game_confirmation: ConfirmationDialog
 var pending_company_name := ""
 
@@ -570,27 +572,21 @@ func _show_start_screen() -> void:
 	start_name_input.custom_minimum_size = Vector2(0, 44)
 	content.add_child(start_name_input)
 	var continue_button := Button.new()
+	start_continue_button = continue_button
 	continue_button.text = "ПРОДОВЖИТИ ГРУ"
 	continue_button.custom_minimum_size = Vector2(0, 48)
 	continue_button.disabled = not FileAccess.file_exists(SAVE_PATH)
 	continue_button.focus_mode = Control.FOCUS_NONE
 	continue_button.pressed.connect(_continue_game)
-	continue_button.gui_input.connect(func(event: InputEvent) -> void:
-		if event is InputEventScreenTouch and event.pressed:
-			_continue_game()
-	)
 	content.add_child(continue_button)
 	var new_button := Button.new()
+	start_new_button = new_button
 	new_button.text = "СТВОРИТИ НОВУ КОМПАНІЮ"
 	new_button.custom_minimum_size = Vector2(0, 48)
 	new_button.add_theme_stylebox_override("normal", _button_style(Color("#13865e")))
 	new_button.add_theme_stylebox_override("hover", _button_style(Color("#19a873")))
 	new_button.focus_mode = Control.FOCUS_NONE
 	new_button.pressed.connect(_request_new_company)
-	new_button.gui_input.connect(func(event: InputEvent) -> void:
-		if event is InputEventScreenTouch and event.pressed:
-			_request_new_company()
-	)
 	content.add_child(new_button)
 	var footnote := _label("Автозбереження прогресу на цьому пристрої", 10, Color("#8194aa"))
 	footnote.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -600,6 +596,23 @@ func _show_start_screen() -> void:
 	new_game_confirmation.dialog_text = "Поточне збереження буде замінено. Створити нову компанію?"
 	new_game_confirmation.confirmed.connect(_create_new_company)
 	start_overlay.add_child(new_game_confirmation)
+
+func _input(event: InputEvent) -> void:
+	if not is_instance_valid(start_overlay) or not start_overlay.is_visible_in_tree():
+		return
+	var press_position := Vector2(-1, -1)
+	if event is InputEventScreenTouch and event.pressed:
+		press_position = event.position
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		press_position = event.position
+	if press_position.x < 0.0:
+		return
+	if is_instance_valid(start_new_button) and start_new_button.get_global_rect().has_point(press_position):
+		_request_new_company()
+		get_viewport().set_input_as_handled()
+	elif is_instance_valid(start_continue_button) and not start_continue_button.disabled and start_continue_button.get_global_rect().has_point(press_position):
+		_continue_game()
+		get_viewport().set_input_as_handled()
 
 func _continue_game() -> void:
 	if is_instance_valid(start_overlay):
