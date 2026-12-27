@@ -118,3 +118,10 @@ Open branches in two unlocked cities to unlock intercity stock transfers. Purcha
 - Production expenses include the actual material consumption and processing overhead for completed batches.
 - The selected product line shows estimated unit cost and unit margin against the current selling price.
 - Domestic and China shipments retain separate pending acquisition costs, and the weighted average is saved with the game.
+
+### Automatic raw-material procurement
+
+- Toggle automatic procurement from the supplier section.
+- When enabled, the company orders a 25-unit domestic batch once available raw materials fall to 8 units or fewer.
+- The system uses the regional supplier by default, respects cash, warehouse capacity and existing deliveries, and applies normal delivery time and delay chance.
+- The setting and pending order are preserved in the save.
