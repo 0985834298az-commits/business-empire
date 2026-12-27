@@ -9,6 +9,7 @@ This is the native Godot 4 game project. The root-level web prototype remains se
 
 ## Current playable slice
 - Isometric 6×6 city grid with paved perimeter streets, landscaping, street lamps and tap-to-build plots.
+- The construction panel identifies the selected plot by number, row and position, and updates its occupancy/building type immediately after placement.
 - District scenery now includes a distant city skyline with lit windows, animated street lamps, broken road center markings, and varied trees, benches and flower beds on vacant plots.
 - Storefront signs display the player's company name; slow drifting clouds and a passing bird flock add ambient motion behind the city.
 - Building facades include windows and doors; factory chimneys animate smoke while operating.
