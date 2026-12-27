@@ -21,7 +21,7 @@ This is the native Godot 4 game project. The root-level web prototype remains se
 - Set your own retail price; prices above the market reference can reduce sales volume, while lower prices can attract more buyers.
 - Launch a three-day marketing campaign for $300 to temporarily boost demand.
 - Three simulated rival retailers adjust their prices and market shares each day; their prices influence your potential sales volume.
-- Expand to four city markets: Odesa, Kyiv, Warsaw and Berlin. Each market has an unlock fee, local demand profile and tax rate; sales are taxed in the selected market.
+- Expand to eight city markets across Ukraine, Poland, Germany, China and the United States: Odesa, Kyiv, Warsaw, Berlin, Shanghai, Shenzhen, New York and Los Angeles. Each market has an unlock fee, local demand profile, reference price and tax rate; sales are taxed in the selected market.
 - Cash, inventory, staff, day and buildings persist locally using ConfigFile.
 
 ## Current balancing rules (prototype values)
