@@ -161,3 +161,5 @@ Open branches in two unlocked cities to unlock intercity stock transfers. Purcha
 - Plot interaction highlights the tile under the mouse, outlines the selected plot, and displays its plot number. Selecting an occupied plot reports the building type and its baseline daily income and maintenance cost; touch selection remains supported on mobile.
 
 - The isometric district reacts to the latest completed business day: customer sprites animate around shops when sales occur, warehouse beacons pulse while goods are in transit, factory conveyors reflect daily output, and office lights add subtle activity to company headquarters.
+
+- Each retail branch tracks customer satisfaction independently. Fair pricing and reliable stock improve loyalty; high prices and stockouts reduce it. Loyalty modifies daily sales potential, appears in the network dashboard, and is saved per city. Competitor market-share movement also responds to how each rival's price compares with the company's offer.
