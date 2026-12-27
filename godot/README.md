@@ -140,3 +140,10 @@ Open branches in two unlocked cities to unlock intercity stock transfers. Purcha
 - Choose manual pricing, match the local market reference price, undercut the average rival price by $5, or position the product at a $5 premium over the higher of market and rival-average prices.
 - Automatic strategies recalculate the selling price at the start of each in-game day before branch sales.
 - Each city remembers its own pricing strategy and the strategy is preserved in the save; manual pricing remains the default for existing saves.
+
+### Multi-city retail simulation
+
+- Every unlocked city with an open branch now completes its own retail sales each in-game day, whether or not it is currently selected in the interface.
+- Each branch uses its own saved market price, demand, rival prices, reputation conversion factor, and city tax rate.
+- Branch stock and local seller wages are accounted for independently; all branch revenue and taxes are consolidated into the daily financial report.
+- Each active city's market and competitor conditions evolve daily and are saved separately. The currently selected city is restored after the network simulation.
