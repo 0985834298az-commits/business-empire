@@ -75,6 +75,7 @@ func _draw() -> void:
 	draw_circle(Vector2(size.x * 0.5, size.y * 0.46), minf(size.x, size.y) * 0.39, Color("#14263a"))
 	draw_set_transform(_screen_center() - Vector2(size.x * 0.5, 42.0) * zoom_level, 0.0, Vector2.ONE * zoom_level)
 	var city_center := Vector2(size.x * 0.5, 42.0)
+	_draw_city_backdrop(city_center)
 	var road := PackedVector2Array([
 		city_center + Vector2(0, -178),
 		city_center + Vector2(326, 0),
@@ -83,6 +84,18 @@ func _draw() -> void:
 	])
 	draw_colored_polygon(road, Color("#293746"))
 	draw_polyline(road + PackedVector2Array([road[0]]), Color("#647383"), 5.0, true)
+	# Broken center lines and curb lights make the perimeter road read as a street.
+	for segment_index in range(4):
+		var road_from: Vector2 = road[segment_index].lerp(road[(segment_index + 1) % 4], 0.18)
+		var road_to: Vector2 = road[segment_index].lerp(road[(segment_index + 1) % 4], 0.82)
+		for dash_index in range(7):
+			var dash_start := road_from.lerp(road_to, float(dash_index) / 7.0)
+			var dash_end := road_from.lerp(road_to, (float(dash_index) + 0.42) / 7.0)
+			draw_line(dash_start, dash_end, Color("#d6c99a"), 1.6)
+	for lamp_index in range(8):
+		var lamp_angle := TAU * float(lamp_index) / 8.0
+		var lamp_position := city_center + Vector2(cos(lamp_angle) * 292.0, sin(lamp_angle) * 160.0)
+		_draw_street_lamp(lamp_position)
 	for truck_index in range(fleet_trucks):
 		_draw_delivery_van(city_center, truck_index)
 	for row in range(plot_rows):
@@ -109,6 +122,35 @@ func _draw() -> void:
 				_draw_greenery(c, index)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_camera_hint()
+
+func _draw_city_backdrop(center: Vector2) -> void:
+	# Low-contrast skyline silhouettes frame the playable district.
+	var skyline_colors := [Color("#1a3041"), Color("#20384a"), Color("#263e50")]
+	for building_index in range(13):
+		var x := center.x - 430.0 + float(building_index) * 72.0
+		var width := 42.0 + float((building_index * 7) % 4) * 6.0
+		var height := 38.0 + float((building_index * 13) % 5) * 13.0
+		var base := center.y - 142.0
+		draw_rect(Rect2(Vector2(x, base - height), Vector2(width, height)), skyline_colors[building_index % skyline_colors.size()])
+		if building_index % 3 == 0:
+			draw_rect(Rect2(Vector2(x + width * 0.35, base - height - 9.0), Vector2(width * 0.3, 9.0)), Color("#29485a"))
+		for window_row in range(2):
+			for window_col in range(2):
+				var window_pos := Vector2(x + 8.0 + float(window_col) * 15.0, base - height + 10.0 + float(window_row) * 14.0)
+				draw_rect(Rect2(window_pos, Vector2(5, 6)), Color(0.83, 0.72, 0.48, 0.34))
+	# Distant park islands soften the edge of the business district.
+	for tree_index in range(9):
+		var tree_pos := center + Vector2(-390.0 + float(tree_index) * 96.0, 178.0 + sin(float(tree_index) * 1.7) * 22.0)
+		draw_circle(tree_pos + Vector2(0, 5), 13.0, Color("#172f36"))
+		draw_circle(tree_pos, 10.0, Color("#315c49"))
+		draw_circle(tree_pos + Vector2(-5, -4), 6.0, Color("#3e7053"))
+
+func _draw_street_lamp(position: Vector2) -> void:
+	var pulse := 0.82 + sin(animation_clock * 2.0 + position.x * 0.01) * 0.08
+	draw_line(position, position + Vector2(0, -19), Color("#788a91"), 2.0)
+	draw_line(position + Vector2(0, -19), position + Vector2(5, -21), Color("#788a91"), 2.0)
+	draw_circle(position + Vector2(5, -21), 5.0, Color(0.95, 0.78, 0.43, 0.12 * pulse))
+	draw_circle(position + Vector2(5, -21), 2.1, Color("#f3d38a"))
 
 func _draw_camera_hint() -> void:
 	var font := ThemeDB.fallback_font
