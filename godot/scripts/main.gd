@@ -66,6 +66,8 @@ var market_trend := "стабільний"
 var selected_market := "Одеса"
 var market_states: Dictionary = {}
 var city_branches: Dictionary = {}
+var branch_auto_restock: Dictionary = {}
+var branch_auto_restock_button: Button
 var branch_shipment_destination := ""
 var branch_shipment_units: int = 0
 var branch_shipment_arrival_day: int = 0
@@ -260,6 +262,10 @@ func _build_interface() -> void:
 	side_box.add_child(city_status_label)
 	side_box.add_child(_label("МЕРЕЖА МАГАЗИНІВ", 14, Color("#ffffff")))
 	branch_status_label = _label("", 11, Color("#9fb1c7"))
+	branch_auto_restock_button = Button.new()
+	branch_auto_restock_button.custom_minimum_size = Vector2(0, 40)
+	branch_auto_restock_button.pressed.connect(_toggle_branch_auto_restock)
+	side_box.add_child(branch_auto_restock_button)
 	branch_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	side_box.add_child(branch_status_label)
 	branch_destination_option = OptionButton.new()
@@ -722,6 +728,7 @@ func _finish_day() -> void:
 		china_import_total_cost = 0
 		pending_china_supplier = ""
 	_process_auto_procurement()
+	_process_branch_auto_restock()
 	if sold > 0:
 		reputation = mini(100, reputation + 1)
 	elif result < 0:
@@ -745,6 +752,8 @@ func _refresh() -> void:
 	if is_instance_valid(city_status_label):
 		var city_data: Dictionary = CITY_MARKETS[selected_market]
 		city_status_label.text = "%s · податок %d%% · попит %d%%" % [city_data.country, market_tax_rate, market_demand]
+	if is_instance_valid(branch_auto_restock_button):
+		branch_auto_restock_button.text = "Автопоповнення %s: %s · партія 10" % [selected_market, "УВІМКНЕНО" if bool(branch_auto_restock.get(selected_market, false)) else "вимкнено"]
 	if is_instance_valid(branch_status_label):
 		var branch: Dictionary = _get_city_branch(selected_market)
 		if bool(branch.get("open", false)):
@@ -1292,6 +1301,26 @@ func _process_auto_procurement() -> void:
 	var delay_days := 1 if randf() < float(supplier.delay_chance) else 0
 	materials_arrival_day = day + int(supplier.days) + delay_days
 
+func _toggle_branch_auto_restock() -> void:
+	var enabled := not bool(branch_auto_restock.get(selected_market, false))
+	branch_auto_restock[selected_market] = enabled
+	message_label.text = "Автопоповнення магазину %s: %s." % [selected_market, "увімкнено" if enabled else "вимкнено"]
+	_refresh()
+	_save_game()
+
+func _process_branch_auto_restock() -> void:
+	if not bool(branch_auto_restock.get(selected_market, false)):
+		return
+	var branch: Dictionary = _get_city_branch(selected_market)
+	if not bool(branch.get("open", false)):
+		return
+	var stock := int(branch.get("stock", 0))
+	if stock > 10 or finished_goods < 10 or stock + 10 > 50:
+		return
+	branch["stock"] = stock + 10
+	city_branches[selected_market] = branch
+	finished_goods -= 10
+
 func _order_materials(supplier_id: String) -> void:
 	if not SUPPLIERS.has(supplier_id):
 		return
@@ -1428,6 +1457,7 @@ func _save_game() -> void:
 	config.set_value("market", "competition", market_competition)
 	config.set_value("market", "trend", market_trend)
 	config.set_value("expansion", "selected_market", selected_market)
+	config.set_value("expansion", "branch_auto_restock", branch_auto_restock)
 	config.set_value("expansion", "unlocked_markets", PackedStringArray(unlocked_markets))
 	config.set_value("expansion", "tax_rate", market_tax_rate)
 	config.set_value("trade", "pending_export_goods", pending_export_goods)
@@ -1509,6 +1539,7 @@ func _load_game() -> void:
 	market_competition = int(config.get_value("market", "competition", market_competition))
 	market_trend = str(config.get_value("market", "trend", market_trend))
 	selected_market = str(config.get_value("expansion", "selected_market", selected_market))
+	branch_auto_restock = config.get_value("expansion", "branch_auto_restock", {})
 	unlocked_markets = Array(config.get_value("expansion", "unlocked_markets", PackedStringArray(["Одеса"])))
 	market_tax_rate = int(config.get_value("expansion", "tax_rate", market_tax_rate))
 	pending_export_goods = int(config.get_value("trade", "pending_export_goods", pending_export_goods))
