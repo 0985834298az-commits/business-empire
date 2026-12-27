@@ -46,6 +46,7 @@ var reputation: int = 10
 var raw_materials: int = 0
 var raw_material_unit_cost: float = 18.0
 var pending_material_unit_cost: float = 0.0
+var pending_china_material_unit_cost: float = 0.0
 var finished_goods: int = 0
 var workers: int = 0
 var technicians: int = 0
@@ -705,7 +706,7 @@ func _finish_day() -> void:
 	if pending_china_import > 0 and day >= china_import_arrival_day:
 		var delivered_china_units := pending_china_import
 		var old_china_stock_value := float(raw_materials) * raw_material_unit_cost
-		raw_material_unit_cost = (old_china_stock_value + float(delivered_china_units) * pending_material_unit_cost) / float(maxi(1, raw_materials + delivered_china_units))
+		raw_material_unit_cost = (old_china_stock_value + float(delivered_china_units) * pending_china_material_unit_cost) / float(maxi(1, raw_materials + delivered_china_units))
 		raw_materials += delivered_china_units
 		raw_material_quality = pending_china_quality
 		delivery_message += " Імпорт %s прибув: +%d од. сировини (якість %.0f%%)." % [str(CHINA_SUPPLIERS.get(pending_china_supplier, {}).get("title", "Китай")), pending_china_import, pending_china_quality * 100.0]
@@ -909,7 +910,7 @@ func _order_china_import() -> void:
 	pending_china_import = IMPORT_UNITS
 	pending_china_supplier = selected_china_supplier
 	pending_china_quality = float(supplier.quality)
-	pending_material_unit_cost = float(total_cost) / float(IMPORT_UNITS)
+	pending_china_material_unit_cost = float(total_cost) / float(IMPORT_UNITS)
 	var delay_days := 1 if randf() < float(supplier.delay) else 0
 	china_import_arrival_day = day + int(supplier.days) + delay_days
 	china_import_total_cost = total_cost
@@ -1362,6 +1363,7 @@ func _save_game() -> void:
 	config.set_value("company", "raw_materials", raw_materials)
 	config.set_value("production", "raw_material_unit_cost", raw_material_unit_cost)
 	config.set_value("production", "pending_material_unit_cost", pending_material_unit_cost)
+	config.set_value("production", "pending_china_material_unit_cost", pending_china_material_unit_cost)
 	config.set_value("company", "finished_goods", finished_goods)
 	config.set_value("company", "workers", workers)
 	config.set_value("company", "technicians", technicians)
@@ -1436,6 +1438,7 @@ func _load_game() -> void:
 	raw_materials = int(config.get_value("company", "raw_materials", raw_materials))
 	raw_material_unit_cost = maxf(0.0, float(config.get_value("production", "raw_material_unit_cost", raw_material_unit_cost)))
 	pending_material_unit_cost = maxf(0.0, float(config.get_value("production", "pending_material_unit_cost", pending_material_unit_cost)))
+	pending_china_material_unit_cost = maxf(0.0, float(config.get_value("production", "pending_china_material_unit_cost", pending_china_material_unit_cost)))
 	finished_goods = int(config.get_value("company", "finished_goods", finished_goods))
 	workers = int(config.get_value("company", "workers", workers))
 	technicians = maxi(0, int(config.get_value("company", "technicians", 0)))
