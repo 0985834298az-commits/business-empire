@@ -784,9 +784,10 @@ func _network_summary() -> String:
 		daily_cost += 100 + branch_workers * 50
 		var restock_mark := " · авто" if bool(branch_auto_restock.get(city_name, false)) else ""
 		var today_sold := int(branch.get("last_day_sold", 0))
+		var customer_satisfaction := int(branch.get("customer_satisfaction", 65))
 		var city_revenue := int(branch.get("lifetime_revenue", 0))
 		var branch_profit := int(branch.get("last_day_profit", 0))
-		lines.append("%s: запас %d · продажі %d · виручка $%s · результат %s$%s%s" % [city_name, stock, today_sold, _money(city_revenue), "+" if branch_profit >= 0 else "-", _money(absi(branch_profit)), restock_mark])
+		lines.append("%s: запас %d · продажі %d · лояльність %d%% · виручка $%s · результат %s$%s%s" % [city_name, stock, today_sold, customer_satisfaction, _money(city_revenue), "+" if branch_profit >= 0 else "-", _money(absi(branch_profit)), restock_mark])
 	if open_count == 0:
 		return "Мережа ще не має відкритих магазинів."
 	return "МЕРЕЖА: %d магазинів · %d товарів · %d продавців · $%s/день\n%s" % [open_count, total_stock, total_workers, _money(daily_cost), "\n".join(lines)]
@@ -797,9 +798,27 @@ func _simulate_city_branch_sales(branch: Dictionary) -> int:
 	var demand_factor := clampf(float(market_demand) / 70.0, 0.15, 1.25)
 	var competitive_factor := clampf(1.0 - float(player_price - _rival_average_price()) / 120.0, 0.45, 1.15)
 	var reputation_factor := clampf(0.90 + float(reputation) / 500.0, 0.90, 1.10)
-	var effective_sales := int(floor(float(sales_capacity) * price_factor * demand_factor * competitive_factor * reputation_factor))
-	var city_sold := mini(int(branch.get("stock", 0)), effective_sales)
-	branch["stock"] = int(branch.get("stock", 0)) - city_sold
+	var customer_satisfaction := int(branch.get("customer_satisfaction", 65))
+	var loyalty_factor := clampf(0.80 + float(customer_satisfaction) / 250.0, 0.85, 1.20)
+	var effective_sales := int(floor(float(sales_capacity) * price_factor * demand_factor * competitive_factor * reputation_factor * loyalty_factor))
+	var available_stock := int(branch.get("stock", 0))
+	var city_sold := mini(available_stock, effective_sales)
+	# Customers reward fair prices and reliable stock; shortages and excessive prices erode loyalty.
+	var satisfaction_change := 0
+	if player_price <= market_price:
+		satisfaction_change += 2
+	elif player_price >= market_price + 12:
+		satisfaction_change -= 3
+	else:
+		satisfaction_change -= 1
+	if available_stock >= effective_sales and effective_sales > 0:
+		satisfaction_change += 1
+	elif available_stock == 0:
+		satisfaction_change -= 3
+	elif available_stock < effective_sales:
+		satisfaction_change -= 2
+	branch["customer_satisfaction"] = clampi(customer_satisfaction + satisfaction_change, 10, 100)
+	branch["stock"] = available_stock - city_sold
 	return city_sold
 
 func _simulate_retail_network() -> Dictionary:
@@ -826,6 +845,7 @@ func _simulate_retail_network() -> Dictionary:
 		var city_gross := city_sold * player_price
 		var city_tax := int(round(float(city_gross) * float(market_tax_rate) / 100.0))
 		branch["last_day_sold"] = city_sold
+		branch["last_day_satisfaction"] = int(branch.get("customer_satisfaction", 65))
 		branch["last_day_revenue"] = city_gross
 		branch["last_day_tax"] = city_tax
 		var branch_daily_cost := 100 + branch_workers * 50
@@ -1518,7 +1538,13 @@ func _update_rivals() -> void:
 			adjustment -= 1
 		rival_prices[rival_name] = clampi(current_price + adjustment, 35, 140)
 		var current_share := int(rival_market_shares.get(rival_name, 0))
-		rival_market_shares[rival_name] = clampi(current_share + randi_range(-2, 2), 5, 40)
+		var share_change := randi_range(-2, 2)
+		# Rivals gain share when their offer is meaningfully cheaper than ours.
+		if current_price + 5 < player_price:
+			share_change += 1
+		elif current_price > player_price + 8:
+			share_change -= 1
+		rival_market_shares[rival_name] = clampi(current_share + share_change, 5, 40)
 	var average_share := 0
 	for rival_name in RIVAL_NAMES:
 		average_share += int(rival_market_shares.get(rival_name, 0))
