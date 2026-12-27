@@ -50,3 +50,8 @@ An installable signed iOS app requires Godot export templates and Apple's Xcode/
 ### Independent city market economies
 
 Each unlocked city now retains its own market price, demand, competition pressure, player price, active advertising days, rival prices and rival market shares. Switching between cities restores that city's saved market conditions instead of resetting them to its starting values. Existing saves are migrated using the currently selected market values.
+
+
+### Mobile layout
+
+The Godot interface switches to a portrait-first vertical layout on tall/narrow screens. The isometric map stays above the management controls, the controls are vertically scrollable, and the business indicators reflow into a compact two-column grid. Landscape screens retain the side-by-side map and control panel.
