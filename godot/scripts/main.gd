@@ -645,7 +645,9 @@ func _network_summary() -> String:
 		total_workers += branch_workers
 		daily_cost += 100 + branch_workers * 50
 		var restock_mark := " · авто" if bool(branch_auto_restock.get(city_name, false)) else ""
-		lines.append("%s: %d од. · %d продавців%s" % [city_name, stock, branch_workers, restock_mark])
+		var today_sold := int(branch.get("last_day_sold", 0))
+		var city_revenue := int(branch.get("lifetime_revenue", 0))
+		lines.append("%s: запас %d · продажі %d/день · виручка $%s%s" % [city_name, stock, today_sold, _money(city_revenue), restock_mark])
 	if open_count == 0:
 		return "Мережа ще не має відкритих магазинів."
 	return "МЕРЕЖА: %d магазинів · %d товарів · %d продавців · $%s/день\n%s" % [open_count, total_stock, total_workers, _money(daily_cost), "\n".join(lines)]
@@ -684,6 +686,13 @@ func _simulate_retail_network() -> Dictionary:
 		city_branches[city_name] = branch
 		var city_gross := city_sold * player_price
 		var city_tax := int(round(float(city_gross) * float(market_tax_rate) / 100.0))
+		branch["last_day_sold"] = city_sold
+		branch["last_day_revenue"] = city_gross
+		branch["last_day_tax"] = city_tax
+		branch["lifetime_sold"] = int(branch.get("lifetime_sold", 0)) + city_sold
+		branch["lifetime_revenue"] = int(branch.get("lifetime_revenue", 0)) + city_gross
+		branch["lifetime_tax"] = int(branch.get("lifetime_tax", 0)) + city_tax
+		city_branches[city_name] = branch
 		total_sold += city_sold
 		total_gross += city_gross
 		total_tax += city_tax
