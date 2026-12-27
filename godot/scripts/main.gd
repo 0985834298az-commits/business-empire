@@ -542,7 +542,7 @@ func _show_start_screen() -> void:
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	start_overlay.add_child(dim)
 	var center := CenterContainer.new()
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.mouse_filter = Control.MOUSE_FILTER_PASS
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	start_overlay.add_child(center)
 	var panel := PanelContainer.new()
@@ -599,10 +599,7 @@ func _request_new_company() -> void:
 	pending_company_name = start_name_input.text.strip_edges().left(28)
 	if pending_company_name.is_empty():
 		pending_company_name = "Northstar Group"
-	if FileAccess.file_exists(SAVE_PATH):
-		new_game_confirmation.popup_centered()
-	else:
-		_create_new_company()
+	_create_new_company()
 
 func _create_new_company() -> void:
 	var new_config := ConfigFile.new()
