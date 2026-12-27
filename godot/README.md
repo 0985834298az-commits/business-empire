@@ -148,3 +148,4 @@ Open branches in two unlocked cities to unlock intercity stock transfers. Purcha
 - Branch stock and local seller wages are accounted for independently; all branch revenue and taxes are consolidated into the daily financial report.
 - Each active city's market and competitor conditions evolve daily and are saved separately. The currently selected city is restored after the network simulation.
 - Daily retail sales are handled by a shared city-sales routine, and automatic branch replenishment runs after sales so a low-stock store can refill from central inventory for the following day.
+- The retail network panel summarizes all open branches, total local stock, sellers, daily branch maintenance, and which cities have automatic replenishment enabled.
