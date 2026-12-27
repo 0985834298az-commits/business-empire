@@ -173,3 +173,5 @@ Open branches in two unlocked cities to unlock intercity stock transfers. Purcha
 - Customer demand is split into budget, mainstream and premium segments for each city. Retail sales now depend on how well the current selling price and product quality fit that mix; the market panel shows the segment shares. Segment data is stored per city and persists across saves.
 
 - Owned brand awareness is tracked from 0–100 and contributes to retail sales conversion. A dedicated $1,200 brand campaign runs for five in-game days, immediately boosts awareness and increases it further each day. Campaign state and awareness persist in the save.
+
+- Each product recipe has its own research track (0–3). Research costs $1,800 × the next level and permanently adds 6 product-quality points per level, improving sales conversion and premium-segment fit. Research levels are saved independently for basic cosmetics, premium skincare and gift sets.
