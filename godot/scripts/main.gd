@@ -1573,7 +1573,7 @@ func _rivals_summary() -> String:
 	var lines: Array[String] = []
 	for rival_name in RIVAL_NAMES:
 		lines.append("%s · $%d · частка %d%% · бренд %d/100" % [rival_name, int(rival_prices.get(rival_name, MARKET_BASE_PRICE)), int(rival_market_shares.get(rival_name, 0)), int(rival_brand_strength.get(rival_name, 60))])
-	return "\n".join(lines)
+	return "\n".join(lines) + "\nПОКУПЦІ: бюджет %d%% · середній клас %d%% · преміум %d%%" % [int(customer_segments.get("budget", 45)), int(customer_segments.get("mainstream", 40)), int(customer_segments.get("premium", 15))]
 
 func _update_rivals() -> void:
 	for rival_name in RIVAL_NAMES:
