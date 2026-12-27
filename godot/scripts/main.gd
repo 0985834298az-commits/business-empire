@@ -71,6 +71,7 @@ var city_branches: Dictionary = {}
 var branch_auto_restock: Dictionary = {}
 var branch_auto_restock_button: Button
 var branch_shipment_destination := ""
+var branch_shipment_product := "daily"
 var branch_shipment_units: int = 0
 var branch_shipment_arrival_day: int = 0
 var branch_shipment_freight: int = 0
@@ -985,7 +986,6 @@ func _finish_day() -> void:
 	production_cost_today = completed_batches * (material_per_batch * int(round(raw_material_unit_cost)) + int(recipe.processing_cost))
 	expenses += production_cost_today
 	production_today = produced
-	sales_today = sold
 	raw_materials -= completed_batches * material_per_batch
 	product_inventory[selected_recipe] = int(product_inventory.get(selected_recipe, 0)) + produced
 	finished_goods += produced
@@ -995,6 +995,7 @@ func _finish_day() -> void:
 		brand_campaign_days -= 1
 	var retail_result: Dictionary = _simulate_retail_network()
 	sold = int(retail_result.get("sold", 0))
+	sales_today = sold
 	var gross_income := int(retail_result.get("gross", 0))
 	var tax_amount := int(retail_result.get("tax", 0))
 	expenses += int(retail_result.get("expenses", 0))
@@ -1037,11 +1038,15 @@ func _finish_day() -> void:
 		export_freight_cost = 0
 	if branch_shipment_units > 0 and day >= branch_shipment_arrival_day:
 		var destination_branch := _get_city_branch(branch_shipment_destination)
-		destination_branch["stock"] = int(destination_branch.get("stock", 0)) + branch_shipment_units
+		var destination_stock: Dictionary = (destination_branch.get("product_stock", {"daily": int(destination_branch.get("stock", 0)), "premium": 0, "gift": 0}) as Dictionary).duplicate(true)
+		destination_stock[branch_shipment_product] = int(destination_stock.get(branch_shipment_product, 0)) + branch_shipment_units
+		destination_branch["product_stock"] = destination_stock
+		destination_branch["stock"] = int(destination_stock.get("daily", 0)) + int(destination_stock.get("premium", 0)) + int(destination_stock.get("gift", 0))
 		city_branches[branch_shipment_destination] = destination_branch
 		delivery_message += " Власний магазин у %s отримав %d од. товару." % [branch_shipment_destination, branch_shipment_units]
 		branch_shipment_units = 0
 		branch_shipment_destination = ""
+		branch_shipment_product = "daily"
 		branch_shipment_arrival_day = 0
 		branch_shipment_freight = 0
 	if pending_china_import > 0 and day >= china_import_arrival_day:
@@ -1111,7 +1116,7 @@ func _refresh() -> void:
 		_refresh_branch_destinations()
 	if is_instance_valid(branch_status_detail_label):
 		if branch_shipment_units > 0:
-			branch_status_detail_label.text = "Відправлення до %s: %d од. · прибуття день %d · логістика $%s" % [branch_shipment_destination, branch_shipment_units, branch_shipment_arrival_day, _money(branch_shipment_freight)]
+			branch_status_detail_label.text = "Відправлення: %s · %d од. до %s · день %d · $%s" % [str(PRODUCT_RECIPES[branch_shipment_product].title), branch_shipment_units, branch_shipment_destination, branch_shipment_arrival_day, _money(branch_shipment_freight)]
 		else:
 			branch_status_detail_label.text = "Немає активних міжміських відправлень."
 	if is_instance_valid(fleet_status_label):
@@ -1439,7 +1444,8 @@ func _send_branch_shipment() -> void:
 	if trucks <= 0 or drivers <= 0:
 		message_label.text = "Для перевезень потрібні власна вантажівка та водій."
 		return
-	var units := mini(trucks * 10, int(source.get("stock", 0)))
+	var source_stock: Dictionary = (source.get("product_stock", {"daily": int(source.get("stock", 0)), "premium": 0, "gift": 0}) as Dictionary).duplicate(true)
+	var units := mini(trucks * 10, int(source_stock.get(selected_recipe, 0)))
 	if units <= 0:
 		message_label.text = "У магазині-відправнику немає товару для перевезення."
 		return
@@ -1453,10 +1459,13 @@ func _send_branch_shipment() -> void:
 	if cash < freight:
 		message_label.text = "Недостатньо коштів на доставку: $%s." % _money(freight)
 		return
-	source["stock"] = int(source.get("stock", 0)) - units
+	source_stock[selected_recipe] = int(source_stock.get(selected_recipe, 0)) - units
+	source["product_stock"] = source_stock
+	source["stock"] = int(source_stock.get("daily", 0)) + int(source_stock.get("premium", 0)) + int(source_stock.get("gift", 0))
 	city_branches[selected_market] = source
 	cash -= freight
 	branch_shipment_destination = destination
+	branch_shipment_product = selected_recipe
 	branch_shipment_units = units
 	branch_shipment_freight = freight
 	branch_shipment_arrival_day = day + int(route.days)
@@ -1960,6 +1969,7 @@ func _save_game() -> void:
 	config.set_value("expansion", "market_states", market_states)
 	config.set_value("expansion", "city_branches", city_branches)
 	config.set_value("trade", "branch_shipment_destination", branch_shipment_destination)
+	config.set_value("trade", "branch_shipment_product", branch_shipment_product)
 	config.set_value("trade", "branch_shipment_units", branch_shipment_units)
 	config.set_value("trade", "branch_shipment_arrival_day", branch_shipment_arrival_day)
 	config.set_value("trade", "branch_shipment_freight", branch_shipment_freight)
@@ -2059,6 +2069,9 @@ func _load_game() -> void:
 	market_states = config.get_value("expansion", "market_states", {})
 	city_branches = config.get_value("expansion", "city_branches", {})
 	branch_shipment_destination = str(config.get_value("trade", "branch_shipment_destination", ""))
+	branch_shipment_product = str(config.get_value("trade", "branch_shipment_product", "daily"))
+	if not PRODUCT_RECIPES.has(branch_shipment_product):
+		branch_shipment_product = "daily"
 	branch_shipment_units = int(config.get_value("trade", "branch_shipment_units", 0))
 	branch_shipment_arrival_day = int(config.get_value("trade", "branch_shipment_arrival_day", 0))
 	branch_shipment_freight = int(config.get_value("trade", "branch_shipment_freight", 0))
