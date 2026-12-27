@@ -17,7 +17,9 @@ This is the native Godot 4 game project. The root-level web prototype remains se
 - Factories consume raw materials and create finished goods.
 - Shops sell finished goods; revenue is based on units sold.
 - Daily turn advances cash, operating costs, reputation and a dynamic market.
-- Market sale price changes with customer demand, competitor pressure and daily variation; the current price and demand are shown in the dashboard.
+- Market reference price changes with customer demand, competitor pressure and daily variation.
+- Set your own retail price; prices above the market reference can reduce sales volume, while lower prices can attract more buyers.
+- Launch a three-day marketing campaign for $300 to temporarily boost demand.
 - Cash, inventory, staff, day and buildings persist locally using ConfigFile.
 
 ## Current balancing rules (prototype values)
@@ -29,7 +31,7 @@ This is the native Godot 4 game project. The root-level web prototype remains se
 ## Next milestones
 - Replace vector placeholder structures with illustrated isometric sprites and animated workers/vehicles.
 - Add supplier contracts, shipment tracking, multiple simultaneous deliveries and international trade routes.
-- Add product categories, price-setting, marketing campaigns and competitor businesses.
+- Add product categories, segmented advertising and competitor businesses with their own pricing and stock.
 - Add machinery upgrades and production recipes.
 - Add responsive portrait/landscape mobile UI and touch camera controls.
 - Add country markets, taxation, trade and export systems.
