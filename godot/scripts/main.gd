@@ -623,6 +623,17 @@ func _take_loan(amount: int) -> void:
 	_refresh()
 	_save_game()
 
+func _simulate_city_branch_sales(branch: Dictionary) -> int:
+	var sales_capacity := 8 + int(branch.get("workers", 0)) + sales_managers * 2
+	var price_factor := clampf(1.2 - float(player_price - market_price) / 100.0, 0.30, 1.20)
+	var demand_factor := clampf(float(market_demand) / 70.0, 0.15, 1.25)
+	var competitive_factor := clampf(1.0 - float(player_price - _rival_average_price()) / 120.0, 0.45, 1.15)
+	var reputation_factor := clampf(0.90 + float(reputation) / 500.0, 0.90, 1.10)
+	var effective_sales := int(floor(float(sales_capacity) * price_factor * demand_factor * competitive_factor * reputation_factor))
+	var city_sold := mini(int(branch.get("stock", 0)), effective_sales)
+	branch["stock"] = int(branch.get("stock", 0)) - city_sold
+	return city_sold
+
 func _simulate_retail_network() -> Dictionary:
 	var total_sold := 0
 	var total_gross := 0
@@ -642,15 +653,7 @@ func _simulate_retail_network() -> Dictionary:
 		_apply_pricing_strategy()
 		var branch_workers := int(branch.get("workers", 0))
 		total_branch_expenses += 100 + branch_workers * 50
-		var sales_capacity := 8 + branch_workers + sales_managers * 2
-		var price_factor := clampf(1.2 - float(player_price - market_price) / 100.0, 0.30, 1.20)
-		var demand_factor := clampf(float(market_demand) / 70.0, 0.15, 1.25)
-		var rival_average := _rival_average_price()
-		var competitive_factor := clampf(1.0 - float(player_price - rival_average) / 120.0, 0.45, 1.15)
-		var reputation_factor := clampf(0.90 + float(reputation) / 500.0, 0.90, 1.10)
-		var effective_sales := int(floor(float(sales_capacity) * price_factor * demand_factor * competitive_factor * reputation_factor))
-		var city_sold := mini(int(branch.get("stock", 0)), effective_sales)
-		branch["stock"] = int(branch.get("stock", 0)) - city_sold
+		var city_sold := _simulate_city_branch_sales(branch)
 		city_branches[city_name] = branch
 		var city_gross := city_sold * player_price
 		var city_tax := int(round(float(city_gross) * float(market_tax_rate) / 100.0))
@@ -1379,9 +1382,9 @@ func _toggle_branch_auto_restock() -> void:
 	_save_game()
 
 func _process_branch_auto_restock() -> void:
-	# Process every city independently; the selected market must not decide
-	# which enabled stores receive their daily replenishment.
-	for city_name in CITY_MARKETS.keys():
+	# Restock after sales so a branch can replenish on the same day its shelf empties.
+	for city_variant in CITY_MARKETS.keys():
+		var city_name := str(city_variant)
 		if not bool(branch_auto_restock.get(city_name, false)):
 			continue
 		var branch: Dictionary = _get_city_branch(city_name)
