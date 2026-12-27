@@ -12,6 +12,7 @@ const MAX_ZOOM := 1.65
 
 var buildings: Array = []
 var selected_plot: int = -1
+var hovered_plot: int = -1
 var camera_offset := Vector2.ZERO
 var zoom_level := 1.0
 var touch_start := Vector2.ZERO
@@ -119,9 +120,14 @@ func _draw() -> void:
 			var tile_color := Color("#345846") if (row + col) % 2 == 0 else Color("#2e5142")
 			draw_colored_polygon(diamond, tile_color)
 			draw_polyline(diamond + PackedVector2Array([diamond[0]]), Color("#668a70"), 1.4, true)
+			if index == hovered_plot and index != selected_plot:
+				draw_colored_polygon(diamond, Color(0.85, 0.94, 1.0, 0.12))
+				draw_polyline(diamond + PackedVector2Array([diamond[0]]), Color("#d4e8f7"), 2.0, true)
 			if index == selected_plot:
-				draw_colored_polygon(diamond, Color(0.25, 0.72, 0.95, 0.25))
+				draw_colored_polygon(diamond, Color(0.25, 0.72, 0.95, 0.28))
 				draw_polyline(diamond + PackedVector2Array([diamond[0]]), Color("#8bdcff"), 3.0, true)
+				var plot_font := ThemeDB.fallback_font
+				draw_string(plot_font, c + Vector2(-8, 18), "№%d" % (index + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#e5f5ff"))
 			if index < buildings.size() and buildings[index] != "":
 				_draw_building(c, str(buildings[index]))
 				if workforce_count > 0 and str(buildings[index]) in ["factory", "shop", "warehouse", "office"]:
@@ -348,17 +354,23 @@ func _draw_building(c: Vector2, kind: String) -> void:
 		var warning_light := Color("#f5c76a") if int(animation_clock * 2.0) % 2 == 0 else Color("#bd6a58")
 		draw_circle(c + Vector2(21, -37), 2.2, warning_light)
 
-func _select_plot_at(screen_point: Vector2) -> void:
+func _plot_index_at(screen_point: Vector2) -> int:
 	var point := _screen_to_world(screen_point)
 	for row in range(plot_rows):
 		for col in range(COLS):
 			var center := Vector2(size.x * 0.5, 42.0) + _center_for(row, col)
 			var delta := point - center
 			if absf(delta.x) / (TILE_W * 0.5) + absf(delta.y) / (TILE_H * 0.5) <= 1.0:
-				selected_plot = row * COLS + col
-				queue_redraw()
-				plot_selected.emit(selected_plot)
-				return
+				return row * COLS + col
+	return -1
+
+func _select_plot_at(screen_point: Vector2) -> void:
+	var plot_index := _plot_index_at(screen_point)
+	if plot_index >= 0:
+		selected_plot = plot_index
+		hovered_plot = plot_index
+		queue_redraw()
+		plot_selected.emit(selected_plot)
 
 func _zoom_at(screen_point: Vector2, factor: float) -> void:
 	var before := _screen_to_world(screen_point)
@@ -416,11 +428,16 @@ func _gui_input(event: InputEvent) -> void:
 			last_pointer = event.position
 			accept_event()
 			return
-	elif event is InputEventMouseMotion and pointer_down and not active_touch:
-		if event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
+	elif event is InputEventMouseMotion:
+		if not pointer_down:
+			var next_hover := _plot_index_at(event.position)
+			if next_hover != hovered_plot:
+				hovered_plot = next_hover
+				queue_redraw()
+		if pointer_down and not active_touch and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
 			camera_offset += event.relative
 			queue_redraw()
-		elif event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		elif pointer_down and not active_touch and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 			if event.position.distance_to(touch_start) > 8.0:
 				pointer_moved = true
 		accept_event()
