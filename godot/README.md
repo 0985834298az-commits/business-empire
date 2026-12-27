@@ -103,3 +103,10 @@ Open branches in two unlocked cities to unlock intercity stock transfers. Purcha
 - The player can purchase additional rows of six plots, expanding the map up to 60 plots (10×6).
 - Expansion prices by row: $8,000, $14,000, $22,000 and $32,000.
 - Existing building positions are preserved; new land capacity and ownership are saved with the game.
+
+### Product-specific production lines
+
+- Each recipe (basic cosmetics, premium skincare and gift sets) has its own upgrade level from 0 to 3.
+- Upgrading a line costs $2,500 × (current level + 1) × the number of factories.
+- Each level increases daily batch capacity for that product by 15%; the bonus applies only while that recipe is selected.
+- Product-line levels are saved independently and remain compatible with existing saves.
