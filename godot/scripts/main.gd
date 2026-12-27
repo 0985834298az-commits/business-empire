@@ -8,6 +8,11 @@ const SUPPLIERS := {
 	"regional": {"title": "Регіональний", "price": 450, "days": 2, "delay_chance": 0.10},
 	"global": {"title": "Міжнародний", "price": 300, "days": 4, "delay_chance": 0.25}
 }
+const CHINA_SUPPLIERS := {
+	"budget": {"title": "Shenzhen Value", "goods": 110, "freight": 150, "days": 7, "delay": 0.25, "quality": 0.90},
+	"standard": {"title": "Pearl River Trading", "goods": 150, "freight": 100, "days": 5, "delay": 0.12, "quality": 1.00},
+	"premium": {"title": "Shanghai Prime", "goods": 210, "freight": 80, "days": 4, "delay": 0.05, "quality": 1.15}
+}
 const MARKET_BASE_PRICE := 75
 const RIVAL_NAMES := ["CityMart", "NovaTrade", "MarketPro"]
 const CITY_MARKETS := {
@@ -54,6 +59,10 @@ var pending_china_import: int = 0
 var china_import_arrival_day: int = 0
 var china_import_total_cost: int = 0
 var china_contract_active: bool = false
+var selected_china_supplier := "standard"
+var pending_china_supplier := ""
+var pending_china_quality: float = 1.0
+var raw_material_quality: float = 1.0
 var rival_prices: Dictionary = {"CityMart": 72, "NovaTrade": 79, "MarketPro": 68}
 var rival_market_shares: Dictionary = {"CityMart": 24, "NovaTrade": 18, "MarketPro": 15}
 var company_name := "Northstar Group"
@@ -76,6 +85,7 @@ var city_option: OptionButton
 var city_status_label: Label
 var export_status_label: Label
 var china_import_status_label: Label
+var china_supplier_option: OptionButton
 var message_label: Label
 var company_label: Label
 var building_buttons: Dictionary = {}
@@ -223,6 +233,13 @@ func _build_interface() -> void:
 		supplier_buttons[supplier_id] = supplier_button
 	side_box.add_child(HSeparator.new())
 	side_box.add_child(_label("ІМПОРТ ІЗ КИТАЮ", 14, Color("#ffffff")))
+	china_supplier_option = OptionButton.new()
+	china_supplier_option.custom_minimum_size = Vector2(0, 38)
+	for supplier_id in CHINA_SUPPLIERS.keys():
+		var supplier_data: Dictionary = CHINA_SUPPLIERS[supplier_id]
+		china_supplier_option.add_item("%s · $%d · %d дн." % [supplier_data.title, supplier_data.goods + supplier_data.freight, supplier_data.days])
+	china_supplier_option.item_selected.connect(_on_china_supplier_selected)
+	side_box.add_child(china_supplier_option)
 	var china_contract_button := Button.new()
 	china_contract_button.text = "Укласти контракт · $800"
 	china_contract_button.custom_minimum_size = Vector2(0, 38)
@@ -365,7 +382,7 @@ func _finish_day() -> void:
 		elif kind == "shop":
 			shops += 1
 	# Factories consume raw materials and create finished goods.
-	var production_capacity := factories * (5 + workers * 2)
+	var production_capacity := int(floor(float(factories * (5 + workers * 2)) * raw_material_quality))
 	produced = mini(raw_materials, production_capacity)
 	raw_materials -= produced
 	finished_goods += produced
@@ -402,10 +419,12 @@ func _finish_day() -> void:
 		export_freight_cost = 0
 	if pending_china_import > 0 and day >= china_import_arrival_day:
 		raw_materials += pending_china_import
-		delivery_message += " Імпорт із Китаю прибув: +%d од. сировини." % pending_china_import
+		raw_material_quality = pending_china_quality
+		delivery_message += " Імпорт %s прибув: +%d од. сировини (якість %.0f%%)." % [str(CHINA_SUPPLIERS.get(pending_china_supplier, {}).get("title", "Китай")), pending_china_import, pending_china_quality * 100.0]
 		pending_china_import = 0
 		china_import_arrival_day = 0
 		china_import_total_cost = 0
+		pending_china_supplier = ""
 	if sold > 0:
 		reputation = mini(100, reputation + 1)
 	elif result < 0:
@@ -429,9 +448,11 @@ func _refresh() -> void:
 			export_status_label.text = "Експорт: немає активних відправлень"
 	if is_instance_valid(china_import_status_label):
 		if pending_china_import > 0:
-			china_import_status_label.text = "Китайський вантаж: %d од. · прибуття день %d" % [pending_china_import, china_import_arrival_day]
+			china_import_status_label.text = "%s: %d од. · прибуття день %d" % [str(CHINA_SUPPLIERS.get(pending_china_supplier, {}).get("title", "Китайський постачальник")), pending_china_import, china_import_arrival_day]
 		else:
-			china_import_status_label.text = "Контракт: активний (знижка 15%%)" if china_contract_active else "Контракт не укладено"
+			china_import_status_label.text = "Якість сировини: %.0f%% · контракт: %s" % [raw_material_quality * 100.0, "−15%%" if china_contract_active else "немає"]
+	if is_instance_valid(china_supplier_option):
+		china_supplier_option.select(CHINA_SUPPLIERS.keys().find(selected_china_supplier))
 	if is_instance_valid(city_option):
 		for i in range(CITY_MARKETS.size()):
 			if city_option.get_item_text(i).begins_with(selected_market + " ·"):
@@ -475,6 +496,10 @@ func _sign_china_contract() -> void:
 	_refresh()
 	_save_game()
 
+func _on_china_supplier_selected(index: int) -> void:
+	selected_china_supplier = str(CHINA_SUPPLIERS.keys()[index])
+	_refresh()
+
 func _order_china_import() -> void:
 	if pending_china_import > 0:
 		message_label.text = "Китайська партія вже перебуває в дорозі."
@@ -483,20 +508,24 @@ func _order_china_import() -> void:
 	if raw_materials + pending_materials + pending_china_import + IMPORT_UNITS > _storage_capacity():
 		message_label.text = "Недостатньо місця на складі для китайської партії. Побудуй склад."
 		return
-	var goods_cost := 150
+	var supplier: Dictionary = CHINA_SUPPLIERS[selected_china_supplier]
+	var goods_cost := int(supplier.goods)
 	if china_contract_active:
 		goods_cost = int(round(float(goods_cost) * 0.85))
-	var freight_cost := 100
+	var freight_cost := int(supplier.freight)
 	var customs_duty := int(round(float(goods_cost) * 0.10))
 	var total_cost := goods_cost + freight_cost + customs_duty
 	if cash < total_cost:
-		message_label.text = "Імпорт коштує $%s з урахуванням доставки та мита." % _money(total_cost)
+		message_label.text = "Імпорт від %s коштує $%s з урахуванням доставки та мита." % [supplier.title, _money(total_cost)]
 		return
 	cash -= total_cost
 	pending_china_import = IMPORT_UNITS
-	china_import_arrival_day = day + 5
+	pending_china_supplier = selected_china_supplier
+	pending_china_quality = float(supplier.quality)
+	var delay_days := 1 if randf() < float(supplier.delay) else 0
+	china_import_arrival_day = day + int(supplier.days) + delay_days
 	china_import_total_cost = total_cost
-	message_label.text = "Замовлено 25 од. із Китаю: товар $%s · доставка $%s · мито $%s. Прибуття через 5 днів." % [_money(goods_cost), _money(freight_cost), _money(customs_duty)]
+	message_label.text = "%s: 25 од. · товар $%s · доставка $%s · мито $%s · якість %.0f%% · прибуття день %d." % [supplier.title, _money(goods_cost), _money(freight_cost), _money(customs_duty), float(supplier.quality) * 100.0, china_import_arrival_day]
 	_refresh()
 	_save_game()
 
@@ -748,6 +777,10 @@ func _save_game() -> void:
 	config.set_value("trade", "china_import_arrival_day", china_import_arrival_day)
 	config.set_value("trade", "china_import_total_cost", china_import_total_cost)
 	config.set_value("trade", "china_contract_active", china_contract_active)
+	config.set_value("trade", "selected_china_supplier", selected_china_supplier)
+	config.set_value("trade", "pending_china_supplier", pending_china_supplier)
+	config.set_value("trade", "pending_china_quality", pending_china_quality)
+	config.set_value("trade", "raw_material_quality", raw_material_quality)
 	config.set_value("market", "rival_prices", rival_prices)
 	config.set_value("market", "rival_market_shares", rival_market_shares)
 	config.set_value("world", "buildings", PackedStringArray(buildings))
@@ -787,6 +820,12 @@ func _load_game() -> void:
 	china_import_arrival_day = int(config.get_value("trade", "china_import_arrival_day", china_import_arrival_day))
 	china_import_total_cost = int(config.get_value("trade", "china_import_total_cost", china_import_total_cost))
 	china_contract_active = bool(config.get_value("trade", "china_contract_active", china_contract_active))
+	selected_china_supplier = str(config.get_value("trade", "selected_china_supplier", selected_china_supplier))
+	pending_china_supplier = str(config.get_value("trade", "pending_china_supplier", pending_china_supplier))
+	pending_china_quality = float(config.get_value("trade", "pending_china_quality", pending_china_quality))
+	raw_material_quality = float(config.get_value("trade", "raw_material_quality", raw_material_quality))
+	if not CHINA_SUPPLIERS.has(selected_china_supplier):
+		selected_china_supplier = "standard"
 	if not CITY_MARKETS.has(selected_market):
 		selected_market = "Одеса"
 	rival_prices = config.get_value("market", "rival_prices", rival_prices)
