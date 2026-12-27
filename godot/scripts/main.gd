@@ -1512,6 +1512,7 @@ func _update_world() -> void:
 		world_view.set_workforce(workers + technicians + sales_managers)
 		world_view.set_fleet(trucks)
 		world_view.set_production_activity(production_today)
+		world_view.set_company_brand(company_name)
 
 func _building_count() -> int:
 	var count := 0
