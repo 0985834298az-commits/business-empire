@@ -155,3 +155,5 @@ Open branches in two unlocked cities to unlock intercity stock transfers. Purcha
 - Daily retail sales are handled by a shared city-sales routine, and automatic branch replenishment runs after sales so a low-stock store can refill from central inventory for the following day.
 - The retail network panel summarizes all open branches, total local stock, sellers, daily branch maintenance, and which cities have automatic replenishment enabled.
 - Each branch keeps its own last-day sales, revenue, tax, and operating result plus cumulative units sold, revenue, tax, and profit; the network panel displays current sales and branch operating result alongside lifetime revenue.
+
+- The in-game HUD uses color-accented KPI cards for capital, stock, reputation, team, assets, deliveries and market conditions, plus a prominent live day indicator; the layout adapts card density and typography to mobile screens.
