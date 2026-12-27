@@ -24,6 +24,7 @@ var has_factory := false
 var workforce_count := 0
 var fleet_trucks := 0
 var production_activity := 0
+var company_brand := "NORTHSTAR"
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -32,6 +33,12 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	animation_clock += delta
+	queue_redraw()
+
+func set_company_brand(value: String) -> void:
+	company_brand = value.strip_edges().to_upper()
+	if company_brand.is_empty():
+		company_brand = "BUSINESS"
 	queue_redraw()
 
 func set_workforce(value: int) -> void:
@@ -73,6 +80,7 @@ func _screen_to_world(point: Vector2) -> Vector2:
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#101d2e"), true)
 	draw_circle(Vector2(size.x * 0.5, size.y * 0.46), minf(size.x, size.y) * 0.39, Color("#14263a"))
+	_draw_sky_ambience()
 	draw_set_transform(_screen_center() - Vector2(size.x * 0.5, 42.0) * zoom_level, 0.0, Vector2.ONE * zoom_level)
 	var city_center := Vector2(size.x * 0.5, 42.0)
 	_draw_city_backdrop(city_center)
@@ -122,6 +130,22 @@ func _draw() -> void:
 				_draw_greenery(c, index)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_camera_hint()
+
+func _draw_sky_ambience() -> void:
+	# Slow drifting clouds and a small bird flock give the city a sense of scale.
+	for cloud_index in range(5):
+		var travel := fposmod(animation_clock * (5.0 + float(cloud_index)) + float(cloud_index) * 137.0, size.x + 180.0)
+		var cloud_position := Vector2(travel - 90.0, 52.0 + float((cloud_index * 47) % 155))
+		var cloud_alpha := 0.10 + float(cloud_index % 3) * 0.025
+		var cloud_color := Color(0.72, 0.82, 0.9, cloud_alpha)
+		draw_circle(cloud_position, 13.0, cloud_color)
+		draw_circle(cloud_position + Vector2(12, -4), 17.0, cloud_color)
+		draw_circle(cloud_position + Vector2(27, 1), 11.0, cloud_color)
+	var flock_x := fposmod(animation_clock * 24.0, size.x + 80.0) - 40.0
+	for bird_index in range(3):
+		var bird := Vector2(flock_x - float(bird_index) * 9.0, 116.0 + sin(animation_clock * 2.0 + float(bird_index)) * 4.0)
+		draw_line(bird + Vector2(-4, 0), bird, Color("#9fb4c6"), 1.2)
+		draw_line(bird, bird + Vector2(4, 0), Color("#9fb4c6"), 1.2)
 
 func _draw_city_backdrop(center: Vector2) -> void:
 	# Low-contrast skyline silhouettes frame the playable district.
@@ -263,7 +287,8 @@ func _draw_building(c: Vector2, kind: String) -> void:
 		var sign_glow := 0.82 + sin(animation_clock * 2.4) * 0.12
 		draw_rect(Rect2(c + Vector2(-15, -30), Vector2(30, 7)), Color(0.16, 0.31, 0.38, 0.95))
 		draw_rect(Rect2(c + Vector2(-13, -28), Vector2(26, 3)), Color(0.96, 0.78, 0.43, sign_glow))
-		draw_string(ThemeDB.fallback_font, c + Vector2(-10, -22), "MALVA", HORIZONTAL_ALIGNMENT_CENTER, 20, 5, Color("#f8edcf"))
+		var sign_text := company_brand.substr(0, mini(company_brand.length(), 10))
+		draw_string(ThemeDB.fallback_font, c + Vector2(-14, -22), sign_text, HORIZONTAL_ALIGNMENT_CENTER, 28, 5, Color("#f8edcf"))
 	elif kind == "warehouse":
 		draw_rect(Rect2(c + Vector2(-14, -14), Vector2(28, 15)), Color("#6c604b"))
 		draw_rect(Rect2(c + Vector2(-11, -12), Vector2(22, 11)), Color("#c9b88f"))
