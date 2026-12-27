@@ -169,3 +169,5 @@ Open branches in two unlocked cities to unlock intercity stock transfers. Purcha
 - Product quality is calculated from incoming raw-material quality and the selected production-line upgrade level. It is shown in the production panel, modifies retail sales conversion, and influences branch customer satisfaction over time.
 
 - Rival companies now develop an independent brand-strength score per city. Brand strength evolves with pricing and local demand, affects competitor market share and the player's retail conversion, and is saved with each city's market state. The competitor panel displays price, share and brand strength.
+
+- Customer demand is split into budget, mainstream and premium segments for each city. Retail sales now depend on how well the current selling price and product quality fit that mix; the market panel shows the segment shares. Segment data is stored per city and persists across saves.
