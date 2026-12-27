@@ -22,6 +22,7 @@ This is the native Godot 4 game project. The root-level web prototype remains se
 - Launch a three-day marketing campaign for $300 to temporarily boost demand.
 - Three simulated rival retailers adjust their prices and market shares each day; their prices influence your potential sales volume.
 - Expand to eight city markets across Ukraine, Poland, Germany, China and the United States: Odesa, Kyiv, Warsaw, Berlin, Shanghai, Shenzhen, New York and Los Angeles. Each market has an unlock fee, local demand profile, reference price and tax rate; sales are taxed in the selected market.
+- Export 10 units of finished goods to an unlocked international market. Freight cost and travel time depend on destination; the export payout is credited on arrival after local market tax. One export shipment can be active at a time and persists across saves.
 - Cash, inventory, staff, day and buildings persist locally using ConfigFile.
 
 ## Current balancing rules (prototype values)
