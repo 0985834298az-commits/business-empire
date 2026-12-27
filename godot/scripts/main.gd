@@ -94,6 +94,12 @@ var lifetime_tax: int = 0
 var lifetime_expenses: int = 0
 var lifetime_profit: int = 0
 var finance_report_label: Label
+var loan_status_label: Label
+var loan_principal: int = 0
+var loan_balance: int = 0
+var loan_daily_payment: int = 0
+var loan_days_remaining: int = 0
+var loan_days_total: int = 0
 var brand_name := "Northstar Beauty"
 var rival_prices: Dictionary = {"CityMart": 72, "NovaTrade": 79, "MarketPro": 68}
 var rival_market_shares: Dictionary = {"CityMart": 24, "NovaTrade": 18, "MarketPro": 15}
@@ -288,6 +294,20 @@ func _build_interface() -> void:
 	finance_report_label = _label("", 12, Color("#b9c9da"))
 	finance_report_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	side_box.add_child(finance_report_label)
+	side_box.add_child(_label("БАНКІВСЬКЕ ФІНАНСУВАННЯ", 14, Color("#ffffff")))
+	var loan_small_button := Button.new()
+	loan_small_button.text = "Кредит $5,000 · 12% · 20 днів"
+	loan_small_button.custom_minimum_size = Vector2(0, 38)
+	loan_small_button.pressed.connect(_take_loan.bind(5000))
+	side_box.add_child(loan_small_button)
+	var loan_large_button := Button.new()
+	loan_large_button.text = "Кредит $15,000 · 12% · 20 днів"
+	loan_large_button.custom_minimum_size = Vector2(0, 38)
+	loan_large_button.pressed.connect(_take_loan.bind(15000))
+	side_box.add_child(loan_large_button)
+	loan_status_label = _label("", 11, Color("#9fb1c7"))
+	loan_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	side_box.add_child(loan_status_label)
 	side_box.add_child(_label("ЦІНОУТВОРЕННЯ", 15, Color("#ffffff")))
 	var price_row := HBoxContainer.new()
 	var lower_price := Button.new()
@@ -516,9 +536,30 @@ func _on_plot_selected(index: int) -> void:
 	_refresh()
 	_save_game()
 
+func _take_loan(amount: int) -> void:
+	if loan_balance > 0:
+		message_label.text = "Спочатку погаси поточний кредит."
+		return
+	if amount != 5000 and amount != 15000:
+		message_label.text = "Недоступна сума кредиту."
+		return
+	const TERM_DAYS := 20
+	const INTEREST_PERCENT := 12
+	loan_principal = amount
+	loan_balance = int(ceil(float(amount) * (1.0 + float(INTEREST_PERCENT) / 100.0)))
+	loan_days_total = TERM_DAYS
+	loan_days_remaining = TERM_DAYS
+	loan_daily_payment = int(ceil(float(loan_balance) / float(TERM_DAYS)))
+	cash += amount
+	message_label.text = "Банк видав кредит $%s. Загальне погашення $%s за %d днів." % [_money(amount), _money(loan_balance), TERM_DAYS]
+	_refresh()
+	_save_game()
+
 func _finish_day() -> void:
 	var income := 0
 	var expenses := workers * 50 + technicians * 70 + sales_managers * 60 + trucks * 35 + drivers * 50
+	var loan_payment := mini(loan_daily_payment, loan_balance) if loan_balance > 0 else 0
+	expenses += loan_payment
 	var produced := 0
 	var sold := 0
 	var factories := 0
@@ -567,6 +608,12 @@ func _finish_day() -> void:
 	var tax_amount := int(round(float(gross_income) * float(market_tax_rate) / 100.0))
 	income = gross_income - tax_amount
 	var result := income - expenses
+	if loan_payment > 0:
+		loan_balance = maxi(0, loan_balance - loan_payment)
+		loan_days_remaining = maxi(0, loan_days_remaining - 1)
+		if loan_balance == 0:
+			loan_daily_payment = 0
+			loan_days_remaining = 0
 	last_day_gross_revenue = gross_income
 	last_day_tax = tax_amount
 	last_day_expenses = expenses
@@ -624,6 +671,11 @@ func _refresh() -> void:
 	day_label.text = str(day)
 	reputation_label.text = "%d / 100" % reputation
 	market_label.text = "$%d · %d%%" % [market_price, market_demand]
+	if is_instance_valid(loan_status_label):
+		if loan_balance > 0:
+			loan_status_label.text = "Залишок боргу: $%s · платіж $%s/день · днів до завершення: %d" % [_money(loan_balance), _money(loan_daily_payment), loan_days_remaining]
+		else:
+			loan_status_label.text = "Активних кредитів немає."
 	if is_instance_valid(finance_report_label):
 		finance_report_label.text = "Останній день: виручка $%s · податки $%s · витрати $%s · чистий результат %s$%s\nЗа весь час: виручка $%s · податки $%s · витрати $%s · результат %s$%s" % [_money(last_day_gross_revenue), _money(last_day_tax), _money(last_day_expenses), "+" if last_day_profit >= 0 else "-", _money(absi(last_day_profit)), _money(lifetime_revenue), _money(lifetime_tax), _money(lifetime_expenses), "+" if lifetime_profit >= 0 else "-", _money(absi(lifetime_profit))]
 	if is_instance_valid(city_status_label):
@@ -1231,6 +1283,11 @@ func _save_game() -> void:
 	config.set_value("finance", "lifetime_tax", lifetime_tax)
 	config.set_value("finance", "lifetime_expenses", lifetime_expenses)
 	config.set_value("finance", "lifetime_profit", lifetime_profit)
+	config.set_value("finance", "loan_principal", loan_principal)
+	config.set_value("finance", "loan_balance", loan_balance)
+	config.set_value("finance", "loan_daily_payment", loan_daily_payment)
+	config.set_value("finance", "loan_days_remaining", loan_days_remaining)
+	config.set_value("finance", "loan_days_total", loan_days_total)
 	config.set_value("company", "pending_materials", pending_materials)
 	config.set_value("company", "materials_arrival_day", materials_arrival_day)
 	config.set_value("company", "pending_supplier", pending_supplier)
@@ -1296,6 +1353,11 @@ func _load_game() -> void:
 	lifetime_tax = int(config.get_value("finance", "lifetime_tax", 0))
 	lifetime_expenses = int(config.get_value("finance", "lifetime_expenses", 0))
 	lifetime_profit = int(config.get_value("finance", "lifetime_profit", 0))
+	loan_principal = maxi(0, int(config.get_value("finance", "loan_principal", 0)))
+	loan_balance = maxi(0, int(config.get_value("finance", "loan_balance", 0)))
+	loan_daily_payment = maxi(0, int(config.get_value("finance", "loan_daily_payment", 0)))
+	loan_days_remaining = maxi(0, int(config.get_value("finance", "loan_days_remaining", 0)))
+	loan_days_total = maxi(0, int(config.get_value("finance", "loan_days_total", 0)))
 	pending_materials = int(config.get_value("company", "pending_materials", pending_materials))
 	materials_arrival_day = int(config.get_value("company", "materials_arrival_day", materials_arrival_day))
 	pending_supplier = str(config.get_value("company", "pending_supplier", pending_supplier))
