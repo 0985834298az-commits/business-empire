@@ -167,3 +167,5 @@ Open branches in two unlocked cities to unlock intercity stock transfers. Purcha
 - Retail markets cycle through spring, summer, autumn and winter. Seasonal demand modifiers affect branch sales, and seasonal price pressure feeds into each city's daily market-price movement. City cycles are offset, so markets can experience different seasons at the same time; the season is shown in the city status panel.
 
 - Product quality is calculated from incoming raw-material quality and the selected production-line upgrade level. It is shown in the production panel, modifies retail sales conversion, and influences branch customer satisfaction over time.
+
+- Rival companies now develop an independent brand-strength score per city. Brand strength evolves with pricing and local demand, affects competitor market share and the player's retail conversion, and is saved with each city's market state. The competitor panel displays price, share and brand strength.
