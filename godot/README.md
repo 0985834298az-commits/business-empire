@@ -175,3 +175,5 @@ Open branches in two unlocked cities to unlock intercity stock transfers. Purcha
 - Owned brand awareness is tracked from 0–100 and contributes to retail sales conversion. A dedicated $1,200 brand campaign runs for five in-game days, immediately boosts awareness and increases it further each day. Campaign state and awareness persist in the save.
 
 - Each product recipe has its own research track (0–3). Research costs $1,800 × the next level and permanently adds 6 product-quality points per level, improving sales conversion and premium-segment fit. Research levels are saved independently for basic cosmetics, premium skincare and gift sets.
+
+- Finished inventory is tracked separately for basic cosmetics, premium skincare and gift sets. Production adds units to the selected product; each city branch keeps separate shelves for each product; stocking a branch transfers ten units of the selected SKU. Branch sales and automatic replenishment operate on the selected product, and the stock panel displays the central product mix. Existing saves migrate legacy inventory into basic cosmetics.
