@@ -14,7 +14,11 @@ const CITY_MARKETS := {
 	"Одеса": {"country": "Україна", "unlock_cost": 0, "tax": 5, "demand": 70, "price": 75},
 	"Київ": {"country": "Україна", "unlock_cost": 1500, "tax": 7, "demand": 82, "price": 79},
 	"Варшава": {"country": "Польща", "unlock_cost": 4000, "tax": 12, "demand": 78, "price": 84},
-	"Берлін": {"country": "Німеччина", "unlock_cost": 6500, "tax": 18, "demand": 72, "price": 92}
+	"Берлін": {"country": "Німеччина", "unlock_cost": 6500, "tax": 18, "demand": 72, "price": 92},
+	"Шанхай": {"country": "Китай", "unlock_cost": 8500, "tax": 13, "demand": 92, "price": 68},
+	"Шеньчжень": {"country": "Китай", "unlock_cost": 10500, "tax": 15, "demand": 88, "price": 72},
+	"Нью-Йорк": {"country": "США", "unlock_cost": 12000, "tax": 21, "demand": 95, "price": 115},
+	"Лос-Анджелес": {"country": "США", "unlock_cost": 14000, "tax": 19, "demand": 90, "price": 108}
 }
 const BUILDINGS := {
 	"shop": {"title": "Магазин", "cost": 1500, "income": 280, "expense": 70},
