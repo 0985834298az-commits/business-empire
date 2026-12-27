@@ -534,12 +534,15 @@ func _show_start_screen() -> void:
 	start_overlay = Control.new()
 	start_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	start_overlay.z_index = 100
+	start_overlay.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(start_overlay)
 	var dim := ColorRect.new()
 	dim.color = Color(0.025, 0.055, 0.09, 0.94)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	start_overlay.add_child(dim)
 	var center := CenterContainer.new()
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	start_overlay.add_child(center)
 	var panel := PanelContainer.new()
