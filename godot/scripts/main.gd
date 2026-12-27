@@ -195,12 +195,17 @@ func _build_interface() -> void:
 	var header := HBoxContainer.new()
 	root.add_child(header)
 	company_label = _label("BUSINESS EMPIRE  ·  " + company_name, 25, Color("#eff6ff"))
+	company_label.add_theme_color_override("font_shadow_color", Color("#1d91a8"))
+	company_label.add_theme_constant_override("shadow_offset_x", 1)
+	company_label.add_theme_constant_override("shadow_offset_y", 2)
 	header.add_child(company_label)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
-	header.add_child(_label("ІГРОВИЙ ДЕНЬ", 13, Color("#9fb1c7")))
-	day_label = _label(str(day), 22, Color("#ffffff"))
+	var day_caption := _label("ІГРОВИЙ ДЕНЬ", 11, Color("#8fa8c0"))
+	header.add_child(day_caption)
+	day_label = _label("ДЕНЬ %02d" % day, 18, Color("#f2c879"))
+	day_label.add_theme_stylebox_override("normal", _panel_style())
 	header.add_child(day_label)
 	var stats := GridContainer.new()
 	stats_container = stats
@@ -621,7 +626,9 @@ func _adapt_layout() -> void:
 		root_container.add_theme_constant_override("margin_top", 6 if compact else 14)
 		root_container.add_theme_constant_override("margin_bottom", 6 if compact else 14)
 	if is_instance_valid(company_label):
-		company_label.add_theme_font_size_override("font_size", 16 if portrait else (18 if compact else 25))
+		company_label.add_theme_font_size_override("font_size", 15 if portrait else (18 if compact else 25))
+	if is_instance_valid(day_label):
+		day_label.add_theme_font_size_override("font_size", 14 if compact else 18)
 	if is_instance_valid(message_label):
 		message_label.add_theme_font_size_override("font_size", 11 if compact else 13)
 
@@ -635,13 +642,21 @@ func _label(text: String, font_size: int, color: Color) -> Label:
 func _stat_card(parent: GridContainer, title: String, value: String, value_color: Color) -> Label:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override("panel", _panel_style())
+	panel.custom_minimum_size = Vector2(0, 66)
+	var card_style := _panel_style()
+	card_style.border_color = value_color.darkened(0.35)
+	card_style.set_border_width(SIDE_LEFT, 3)
+	card_style.bg_color = Color("#122238")
+	panel.add_theme_stylebox_override("panel", card_style)
 	parent.add_child(panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 2)
+	box.add_theme_constant_override("separation", 3)
 	panel.add_child(box)
-	box.add_child(_label(title, 11, Color("#9fb1c7")))
+	var title_label := _label(title, 10, Color("#91a7bd"))
+	title_label.add_theme_font_size_override("font_size", 10)
+	box.add_child(title_label)
 	var value_label := _label(value, 21, value_color)
+	value_label.add_theme_color_override("font_shadow_color", value_color.darkened(0.65))
 	box.add_child(value_label)
 	return value_label
 
@@ -952,7 +967,7 @@ func _refresh() -> void:
 	cash_label.text = "$" + _money(cash)
 	if is_instance_valid(tutorial_label):
 		tutorial_label.text = _tutorial_summary()
-	day_label.text = str(day)
+	day_label.text = "ДЕНЬ %02d" % day
 	reputation_label.text = "%d / 100" % reputation
 	market_label.text = "$%d · %d%%" % [market_price, market_demand]
 	if is_instance_valid(loan_status_label):
