@@ -256,8 +256,14 @@ func _draw_building(c: Vector2, kind: String) -> void:
 		for stripe in range(4):
 			draw_line(c + Vector2(-14 + stripe * 9, -13), c + Vector2(-14 + stripe * 9, -8), Color("#9d5944"), 1.8)
 		draw_rect(Rect2(c + Vector2(-14, -7), Vector2(28, 6)), Color("#9ed4e8"))
+		draw_rect(Rect2(c + Vector2(-12, -6), Vector2(10, 4)), Color("#d7f2f4"))
+		draw_rect(Rect2(c + Vector2(2, -6), Vector2(10, 4)), Color("#d7f2f4"))
 		draw_line(c + Vector2(0, -7), c + Vector2(0, -1), Color("#527b91"), 1.2)
 		draw_rect(Rect2(c + Vector2(-3, -2), Vector2(7, 13)), Color("#755640"))
+		var sign_glow := 0.82 + sin(animation_clock * 2.4) * 0.12
+		draw_rect(Rect2(c + Vector2(-15, -30), Vector2(30, 7)), Color(0.16, 0.31, 0.38, 0.95))
+		draw_rect(Rect2(c + Vector2(-13, -28), Vector2(26, 3)), Color(0.96, 0.78, 0.43, sign_glow))
+		draw_string(ThemeDB.fallback_font, c + Vector2(-10, -22), "MALVA", HORIZONTAL_ALIGNMENT_CENTER, 20, 5, Color("#f8edcf"))
 	elif kind == "warehouse":
 		draw_rect(Rect2(c + Vector2(-14, -14), Vector2(28, 15)), Color("#6c604b"))
 		draw_rect(Rect2(c + Vector2(-11, -12), Vector2(22, 11)), Color("#c9b88f"))
@@ -265,6 +271,11 @@ func _draw_building(c: Vector2, kind: String) -> void:
 			draw_line(c + Vector2(-10, -10 + slat * 2.5), c + Vector2(10, -10 + slat * 2.5), Color("#8b7654"), 1.0)
 		draw_rect(Rect2(c + Vector2(-20, -2), Vector2(5, 5)), Color("#b88950"))
 		draw_rect(Rect2(c + Vector2(15, -2), Vector2(5, 5)), Color("#d1a45e"))
+		# Stacked freight boxes make the loading bay visually readable.
+		for crate_index in range(3):
+			var crate_pos := c + Vector2(-24.0 + float(crate_index) * 8.0, 8.0 - float(crate_index % 2) * 5.0)
+			draw_rect(Rect2(crate_pos, Vector2(7, 6)), Color("#b88950") if crate_index % 2 == 0 else Color("#d0a568"))
+			draw_line(crate_pos + Vector2(3.5, 0), crate_pos + Vector2(3.5, 6), Color("#8b6846"), 0.8)
 		# A small animated pallet mover makes the loading area feel active.
 		var mover_x := 20.0 + sin(animation_clock * 1.8) * 3.0
 		var mover := c + Vector2(mover_x, 3)
@@ -275,13 +286,22 @@ func _draw_building(c: Vector2, kind: String) -> void:
 	elif kind == "office":
 		for floor in range(3):
 			for window in range(3):
-				draw_rect(Rect2(c + Vector2(-15 + window * 11, -22 + floor * 6), Vector2(6, 4)), Color("#d9f1fa"))
+				var window_color := Color("#d9f1fa") if (floor + window + int(animation_clock * 0.2)) % 4 != 0 else Color("#f1d99a")
+				draw_rect(Rect2(c + Vector2(-15 + window * 11, -22 + floor * 6), Vector2(6, 4)), window_color)
 		draw_rect(Rect2(c + Vector2(-3, -2), Vector2(7, 13)), Color("#496783"))
+		draw_line(c + Vector2(19, -24), c + Vector2(19, -43), Color("#d2d9dc"), 1.5)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(20, -43), c + Vector2(31, -39), c + Vector2(20, -35)]), Color("#d86e62"))
+		draw_rect(Rect2(c + Vector2(-8, -29), Vector2(16, 3)), Color("#345b78"))
 	elif kind == "factory":
 		draw_rect(Rect2(c + Vector2(-17, -13), Vector2(34, 6)), Color("#526b80"))
 		for panel in range(4):
 			draw_rect(Rect2(c + Vector2(-14 + panel * 9, -12), Vector2(5, 4)), Color("#e4b96b"))
 		draw_rect(Rect2(c + Vector2(-3, -2), Vector2(7, 13)), Color("#465a6c"))
+		# Industrial tank and pipework add a stronger factory silhouette.
+		draw_rect(Rect2(c + Vector2(-27, -19), Vector2(7, 18)), Color("#71899a"))
+		draw_arc(c + Vector2(-23.5, -19), 3.5, PI, TAU, 12, Color("#a9bdc8"), 1.2)
+		draw_line(c + Vector2(-20, -16), c + Vector2(-16, -16), Color("#a9bdc8"), 2.0)
+		draw_line(c + Vector2(-16, -16), c + Vector2(-16, -25), Color("#a9bdc8"), 2.0)
 	draw_string(ThemeDB.fallback_font, c + Vector2(-17, -3), label, HORIZONTAL_ALIGNMENT_CENTER, 34, 9, Color("#182536"))
 	if kind == "factory":
 		# A working conveyor carries small product cartons across the factory front.
