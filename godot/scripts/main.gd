@@ -46,6 +46,9 @@ var reputation: int = 10
 var raw_materials: int = 0
 var raw_material_unit_cost: float = 18.0
 var pending_material_unit_cost: float = 0.0
+var auto_procurement_enabled: bool = false
+var auto_procurement_supplier := "regional"
+var auto_procurement_button: Button
 var pending_china_material_unit_cost: float = 0.0
 var finished_goods: int = 0
 var workers: int = 0
@@ -366,6 +369,10 @@ func _build_interface() -> void:
 		supplier_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		supplier_button.pressed.connect(_order_materials.bind(supplier_id))
 		side_box.add_child(supplier_button)
+	auto_procurement_button = Button.new()
+	auto_procurement_button.custom_minimum_size = Vector2(0, 40)
+	auto_procurement_button.pressed.connect(_toggle_auto_procurement)
+	side_box.add_child(auto_procurement_button)
 		supplier_buttons[supplier_id] = supplier_button
 	side_box.add_child(HSeparator.new())
 	side_box.add_child(HSeparator.new())
@@ -714,6 +721,7 @@ func _finish_day() -> void:
 		china_import_arrival_day = 0
 		china_import_total_cost = 0
 		pending_china_supplier = ""
+	_process_auto_procurement()
 	if sold > 0:
 		reputation = mini(100, reputation + 1)
 	elif result < 0:
@@ -762,6 +770,8 @@ func _refresh() -> void:
 			china_import_status_label.text = "%s: %d од. · прибуття день %d" % [str(CHINA_SUPPLIERS.get(pending_china_supplier, {}).get("title", "Китайський постачальник")), pending_china_import, china_import_arrival_day]
 		else:
 			china_import_status_label.text = "Якість сировини: %.0f%% · контракт: %s" % [raw_material_quality * 100.0, "−15%%" if china_contract_active else "немає"]
+	if is_instance_valid(auto_procurement_button):
+		auto_procurement_button.text = "Автозакупівля: %s · поріг 8 од. · %s" % ["УВІМКНЕНА" if auto_procurement_enabled else "вимкнена", SUPPLIERS[auto_procurement_supplier].title]
 	if is_instance_valid(china_supplier_option):
 		china_supplier_option.select(CHINA_SUPPLIERS.keys().find(selected_china_supplier))
 	if is_instance_valid(recipe_option):
@@ -1258,6 +1268,30 @@ func _update_market() -> void:
 	else:
 		market_trend = "стабільний"
 
+func _toggle_auto_procurement() -> void:
+	auto_procurement_enabled = not auto_procurement_enabled
+	message_label.text = "Автозакупівлю %s." % ("увімкнено" if auto_procurement_enabled else "вимкнено")
+	_refresh()
+	_save_game()
+
+func _process_auto_procurement() -> void:
+	if not auto_procurement_enabled or raw_materials > 8:
+		return
+	if pending_materials > 0 or pending_china_import > 0:
+		return
+	if raw_materials + 25 > _storage_capacity():
+		return
+	var supplier: Dictionary = SUPPLIERS[auto_procurement_supplier]
+	var order_cost := int(supplier.price)
+	if cash < order_cost:
+		return
+	cash -= order_cost
+	pending_materials = 25
+	pending_supplier = auto_procurement_supplier
+	pending_material_unit_cost = float(order_cost) / 25.0
+	var delay_days := 1 if randf() < float(supplier.delay_chance) else 0
+	materials_arrival_day = day + int(supplier.days) + delay_days
+
 func _order_materials(supplier_id: String) -> void:
 	if not SUPPLIERS.has(supplier_id):
 		return
@@ -1364,6 +1398,8 @@ func _save_game() -> void:
 	config.set_value("production", "raw_material_unit_cost", raw_material_unit_cost)
 	config.set_value("production", "pending_material_unit_cost", pending_material_unit_cost)
 	config.set_value("production", "pending_china_material_unit_cost", pending_china_material_unit_cost)
+	config.set_value("production", "auto_procurement_enabled", auto_procurement_enabled)
+	config.set_value("production", "auto_procurement_supplier", auto_procurement_supplier)
 	config.set_value("company", "finished_goods", finished_goods)
 	config.set_value("company", "workers", workers)
 	config.set_value("company", "technicians", technicians)
@@ -1439,6 +1475,10 @@ func _load_game() -> void:
 	raw_material_unit_cost = maxf(0.0, float(config.get_value("production", "raw_material_unit_cost", raw_material_unit_cost)))
 	pending_material_unit_cost = maxf(0.0, float(config.get_value("production", "pending_material_unit_cost", pending_material_unit_cost)))
 	pending_china_material_unit_cost = maxf(0.0, float(config.get_value("production", "pending_china_material_unit_cost", pending_china_material_unit_cost)))
+	auto_procurement_enabled = bool(config.get_value("production", "auto_procurement_enabled", false))
+	auto_procurement_supplier = str(config.get_value("production", "auto_procurement_supplier", "regional"))
+	if not SUPPLIERS.has(auto_procurement_supplier):
+		auto_procurement_supplier = "regional"
 	finished_goods = int(config.get_value("company", "finished_goods", finished_goods))
 	workers = int(config.get_value("company", "workers", workers))
 	technicians = maxi(0, int(config.get_value("company", "technicians", 0)))
