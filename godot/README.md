@@ -110,3 +110,11 @@ Open branches in two unlocked cities to unlock intercity stock transfers. Purcha
 - Upgrading a line costs $2,500 × (current level + 1) × the number of factories.
 - Each level increases daily batch capacity for that product by 15%; the bonus applies only while that recipe is selected.
 - Product-line levels are saved independently and remain compatible with existing saves.
+
+### Product cost accounting
+
+- Each recipe has a per-unit processing overhead: $8 for basic cosmetics, $14 for premium skincare and $20 for gift sets.
+- The game tracks a weighted average acquisition cost for raw materials, including supplier freight and customs for China imports.
+- Production expenses include the actual material consumption and processing overhead for completed batches.
+- The selected product line shows estimated unit cost and unit margin against the current selling price.
+- Domestic and China shipments retain separate pending acquisition costs, and the weighted average is saved with the game.
