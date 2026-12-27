@@ -17,9 +17,9 @@ const CHINA_SUPPLIERS := {
 	"premium": {"title": "Shanghai Prime", "goods": 210, "freight": 80, "days": 4, "delay": 0.05, "quality": 1.15}
 }
 const PRODUCT_RECIPES := {
-	"daily": {"title": "Базова косметика", "materials": 1, "output": 1, "suggested_price": 75},
-	"premium": {"title": "Преміальний догляд", "materials": 2, "output": 1, "suggested_price": 125},
-	"gift": {"title": "Подарункові набори", "materials": 3, "output": 1, "suggested_price": 190}
+	"daily": {"title": "Базова косметика", "materials": 1, "output": 1, "suggested_price": 75, "processing_cost": 8},
+	"premium": {"title": "Преміальний догляд", "materials": 2, "output": 1, "suggested_price": 125, "processing_cost": 14},
+	"gift": {"title": "Подарункові набори", "materials": 3, "output": 1, "suggested_price": 190, "processing_cost": 20}
 }
 const MARKET_BASE_PRICE := 75
 const RIVAL_NAMES := ["CityMart", "NovaTrade", "MarketPro"]
@@ -44,6 +44,8 @@ var cash: int = 10000
 var day: int = 1
 var reputation: int = 10
 var raw_materials: int = 0
+var raw_material_unit_cost: float = 18.0
+var pending_material_unit_cost: float = 0.0
 var finished_goods: int = 0
 var workers: int = 0
 var technicians: int = 0
@@ -603,6 +605,7 @@ func _finish_day() -> void:
 	var loan_payment := mini(loan_daily_payment, loan_balance) if loan_balance > 0 else 0
 	expenses += loan_payment
 	var produced := 0
+	var production_cost_today := 0
 	var sold := 0
 	var factories := 0
 	var shops := 0
@@ -627,6 +630,8 @@ func _finish_day() -> void:
 	var quality_batches := int(floor(float(total_batches) * raw_material_quality))
 	var completed_batches := mini(possible_batches, quality_batches)
 	produced = completed_batches * output_per_batch
+	production_cost_today = completed_batches * (material_per_batch * int(round(raw_material_unit_cost)) + int(recipe.processing_cost))
+	expenses += production_cost_today
 	production_today = produced
 	raw_materials -= completed_batches * material_per_batch
 	finished_goods += produced
@@ -671,9 +676,13 @@ func _finish_day() -> void:
 	day += 1
 	var delivery_message := ""
 	if pending_materials > 0 and day >= materials_arrival_day:
-		raw_materials += pending_materials
+		var delivered_units := pending_materials
+		var old_stock_value := float(raw_materials) * raw_material_unit_cost
+		raw_material_unit_cost = (old_stock_value + float(delivered_units) * pending_material_unit_cost) / float(maxi(1, raw_materials + delivered_units))
+		raw_materials += delivered_units
 		delivery_message = " Доставка прибула: +%d сировини." % pending_materials
 		pending_materials = 0
+		pending_material_unit_cost = 0.0
 		materials_arrival_day = 0
 		pending_supplier = ""
 	if pending_export_goods > 0 and day >= export_arrival_day:
@@ -694,7 +703,10 @@ func _finish_day() -> void:
 		branch_shipment_arrival_day = 0
 		branch_shipment_freight = 0
 	if pending_china_import > 0 and day >= china_import_arrival_day:
-		raw_materials += pending_china_import
+		var delivered_china_units := pending_china_import
+		var old_china_stock_value := float(raw_materials) * raw_material_unit_cost
+		raw_material_unit_cost = (old_china_stock_value + float(delivered_china_units) * pending_material_unit_cost) / float(maxi(1, raw_materials + delivered_china_units))
+		raw_materials += delivered_china_units
 		raw_material_quality = pending_china_quality
 		delivery_message += " Імпорт %s прибув: +%d од. сировини (якість %.0f%%)." % [str(CHINA_SUPPLIERS.get(pending_china_supplier, {}).get("title", "Китай")), pending_china_import, pending_china_quality * 100.0]
 		pending_china_import = 0
@@ -755,7 +767,9 @@ func _refresh() -> void:
 		recipe_option.select(PRODUCT_RECIPES.keys().find(selected_recipe))
 	if is_instance_valid(production_status_label):
 		var recipe_info: Dictionary = PRODUCT_RECIPES[selected_recipe]
-		production_status_label.text = "%s · %d сировини/партію · рекомендована ціна $%d · фабрика %d · лінія %d/3 · сьогодні випущено %d од." % [brand_name, int(recipe_info.materials), int(recipe_info.suggested_price), factory_upgrade_level, int(recipe_upgrade_levels.get(selected_recipe, 0)), production_today]
+		var unit_cost := int(recipe_info.materials) * int(round(raw_material_unit_cost)) + int(recipe_info.processing_cost)
+		var unit_margin := player_price - unit_cost
+		production_status_label.text = "%s · %d сировини/партію · собівартість ~$%d/од. · маржа %s$%d · фабрика %d · лінія %d/3 · сьогодні %d од." % [brand_name, int(recipe_info.materials), unit_cost, "+" if unit_margin >= 0 else "-", absi(unit_margin), factory_upgrade_level, int(recipe_upgrade_levels.get(selected_recipe, 0)), production_today]
 	if is_instance_valid(city_option):
 		for i in range(CITY_MARKETS.size()):
 			if city_option.get_item_text(i).begins_with(selected_market + " ·"):
@@ -895,6 +909,7 @@ func _order_china_import() -> void:
 	pending_china_import = IMPORT_UNITS
 	pending_china_supplier = selected_china_supplier
 	pending_china_quality = float(supplier.quality)
+	pending_material_unit_cost = float(total_cost) / float(IMPORT_UNITS)
 	var delay_days := 1 if randf() < float(supplier.delay) else 0
 	china_import_arrival_day = day + int(supplier.days) + delay_days
 	china_import_total_cost = total_cost
@@ -1260,6 +1275,7 @@ func _order_materials(supplier_id: String) -> void:
 	cash -= price
 	pending_materials = 25
 	pending_supplier = supplier_id
+	pending_material_unit_cost = float(price) / 25.0
 	var delay_days := 1 if randf() < float(supplier.delay_chance) else 0
 	materials_arrival_day = day + int(supplier.days) + delay_days
 	var delay_note := " Можлива затримка врахована." if delay_days > 0 else ""
@@ -1344,6 +1360,8 @@ func _save_game() -> void:
 	config.set_value("company", "day", day)
 	config.set_value("company", "reputation", reputation)
 	config.set_value("company", "raw_materials", raw_materials)
+	config.set_value("production", "raw_material_unit_cost", raw_material_unit_cost)
+	config.set_value("production", "pending_material_unit_cost", pending_material_unit_cost)
 	config.set_value("company", "finished_goods", finished_goods)
 	config.set_value("company", "workers", workers)
 	config.set_value("company", "technicians", technicians)
@@ -1416,6 +1434,8 @@ func _load_game() -> void:
 	day = int(config.get_value("company", "day", day))
 	reputation = int(config.get_value("company", "reputation", reputation))
 	raw_materials = int(config.get_value("company", "raw_materials", raw_materials))
+	raw_material_unit_cost = maxf(0.0, float(config.get_value("production", "raw_material_unit_cost", raw_material_unit_cost)))
+	pending_material_unit_cost = maxf(0.0, float(config.get_value("production", "pending_material_unit_cost", pending_material_unit_cost)))
 	finished_goods = int(config.get_value("company", "finished_goods", finished_goods))
 	workers = int(config.get_value("company", "workers", workers))
 	technicians = maxi(0, int(config.get_value("company", "technicians", 0)))
