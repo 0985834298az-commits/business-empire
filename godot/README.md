@@ -14,6 +14,9 @@ This is the native Godot 4 game project. The root-level web prototype remains se
 - Choose between local, regional and international suppliers for 25 units of raw material. Each has a different price, base delivery time and chance of a one-day delay.
 - Base storage holds 25 raw-material units; each warehouse adds 50 units of capacity. One supplier order can be in transit at a time.
 - Hire workers for a $700 one-time fee and $50 daily wage.
+- Select among three production recipes: basic cosmetics, premium skincare and gift sets. Each recipe consumes a different amount of raw material and has its own suggested retail price.
+- Upgrade all owned factories up to three levels. Each level increases production capacity by 25% and adds $40 daily maintenance per factory; upgrade cost scales with level and factory count.
+- Set a company brand name; the brand and production settings persist across saves.
 - Factories consume raw materials and create finished goods.
 - Shops sell finished goods; revenue is based on units sold.
 - Daily turn advances cash, operating costs, reputation and a dynamic market.
