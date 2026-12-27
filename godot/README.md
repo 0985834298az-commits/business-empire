@@ -75,3 +75,10 @@ Open branches in two unlocked cities to unlock intercity stock transfers. Purcha
 - These are drawn directly in the isometric world and animate without external image assets.
 - Brand reputation now slightly improves or reduces daily branch sales conversion, capped to avoid runaway effects.
 - Factory output for the latest completed in-game day is shown in production status; active production animates cartons on the factory conveyor.
+
+### Specialist staff
+
+- General employees increase factory batch capacity.
+- Technicians cost $900 to hire and $70 per day; each adds three production batches per factory per day.
+- Sales managers cost $800 to hire and $60 per day; each adds two units of daily sales capacity to an open city branch.
+- Specialist counts are saved with the company and restored when the game is loaded.
