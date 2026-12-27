@@ -97,6 +97,7 @@ var raw_material_quality: float = 1.0
 var selected_recipe := "daily"
 var factory_upgrade_level: int = 0
 var recipe_upgrade_levels: Dictionary = {"daily": 0, "premium": 0, "gift": 0}
+var recipe_research_levels: Dictionary = {"daily": 0, "premium": 0, "gift": 0}
 var production_today: int = 0
 var sales_today: int = 0
 var last_day_gross_revenue: int = 0
@@ -457,6 +458,11 @@ func _build_interface() -> void:
 	line_upgrade_button.custom_minimum_size = Vector2(0, 40)
 	line_upgrade_button.pressed.connect(_upgrade_product_line)
 	side_box.add_child(line_upgrade_button)
+	var research_button := Button.new()
+	research_button.text = "Дослідження продукту · від $1,800"
+	research_button.custom_minimum_size = Vector2(0, 40)
+	research_button.pressed.connect(_research_product)
+	side_box.add_child(research_button)
 	var upgrade_factory_button := Button.new()
 	upgrade_factory_button.text = "Модернізувати фабрики · $1,500"
 	upgrade_factory_button.custom_minimum_size = Vector2(0, 40)
@@ -819,7 +825,8 @@ func _season_profile() -> Dictionary:
 
 func _product_quality_score() -> int:
 	var line_level := int(recipe_upgrade_levels.get(selected_recipe, 0))
-	return clampi(int(round(70.0 + (raw_material_quality - 1.0) * 45.0 + line_level * 5.0)), 40, 100)
+	var research_level := int(recipe_research_levels.get(selected_recipe, 0))
+	return clampi(int(round(70.0 + (raw_material_quality - 1.0) * 45.0 + line_level * 5.0 + research_level * 6.0)), 40, 100)
 
 func _customer_segment_fit(product_quality: int) -> float:
 	# City customer mix: value, mainstream and premium shoppers.
@@ -1104,7 +1111,7 @@ func _refresh() -> void:
 		var recipe_info: Dictionary = PRODUCT_RECIPES[selected_recipe]
 		var unit_cost := int(recipe_info.materials) * int(round(raw_material_unit_cost)) + int(recipe_info.processing_cost)
 		var unit_margin := player_price - unit_cost
-		production_status_label.text = "%s · якість %d/100 · %d сировини/партію · собівартість ~$%d/од. · маржа %s$%d · фабрика %d · лінія %d/3 · сьогодні %d од." % [brand_name, _product_quality_score(), int(recipe_info.materials), unit_cost, "+" if unit_margin >= 0 else "-", absi(unit_margin), factory_upgrade_level, int(recipe_upgrade_levels.get(selected_recipe, 0)), production_today]
+		production_status_label.text = "%s · якість %d/100 · %d сировини/партію · собівартість ~$%d/од. · маржа %s$%d · фабрика %d · лінія %d/3 · R&D %d/3 · сьогодні %d од." % [brand_name, _product_quality_score(), int(recipe_info.materials), unit_cost, "+" if unit_margin >= 0 else "-", absi(unit_margin), factory_upgrade_level, int(recipe_upgrade_levels.get(selected_recipe, 0)), int(recipe_research_levels.get(selected_recipe, 0)), production_today]
 	if is_instance_valid(city_option):
 		for i in range(CITY_MARKETS.size()):
 			if city_option.get_item_text(i).begins_with(selected_market + " ·"):
@@ -1169,6 +1176,22 @@ func _on_recipe_selected(index: int) -> void:
 	var recipe: Dictionary = PRODUCT_RECIPES[selected_recipe]
 	player_price = int(recipe.suggested_price)
 	message_label.text = "Обрано продукт: %s. Рекомендована ціна продажу $%d." % [recipe.title, player_price]
+	_refresh()
+	_save_game()
+
+func _research_product() -> void:
+	var level := int(recipe_research_levels.get(selected_recipe, 0))
+	if level >= 3:
+		message_label.text = "Продукт уже має максимальний рівень досліджень."
+		return
+	var cost := 1800 * (level + 1)
+	if cash < cost:
+		message_label.text = "Дослідження продукту коштує $%s." % _money(cost)
+		return
+	cash -= cost
+	recipe_research_levels[selected_recipe] = level + 1
+	var title: String = str(PRODUCT_RECIPES[selected_recipe].title)
+	message_label.text = "Дослідження «%s» завершено. Якість продукту +6 пунктів." % title
 	_refresh()
 	_save_game()
 
@@ -1864,6 +1887,7 @@ func _save_game() -> void:
 	config.set_value("trade", "pending_china_quality", pending_china_quality)
 	config.set_value("trade", "raw_material_quality", raw_material_quality)
 	config.set_value("production", "selected_recipe", selected_recipe)
+	config.set_value("production", "recipe_research_levels", recipe_research_levels)
 	config.set_value("production", "factory_upgrade_level", factory_upgrade_level)
 	config.set_value("production", "brand_name", brand_name)
 	config.set_value("production", "brand_awareness", brand_awareness)
@@ -1908,8 +1932,10 @@ func _load_game() -> void:
 	technicians = maxi(0, int(config.get_value("company", "technicians", 0)))
 	sales_managers = maxi(0, int(config.get_value("company", "sales_managers", 0)))
 	recipe_upgrade_levels = config.get_value("production", "recipe_upgrade_levels", {"daily": 0, "premium": 0, "gift": 0})
+	recipe_research_levels = config.get_value("production", "recipe_research_levels", {"daily": 0, "premium": 0, "gift": 0})
 	for recipe_id in PRODUCT_RECIPES.keys():
 		recipe_upgrade_levels[recipe_id] = clampi(int(recipe_upgrade_levels.get(recipe_id, 0)), 0, 3)
+		recipe_research_levels[recipe_id] = clampi(int(recipe_research_levels.get(recipe_id, 0)), 0, 3)
 	last_day_gross_revenue = int(config.get_value("finance", "last_day_gross_revenue", 0))
 	last_day_tax = int(config.get_value("finance", "last_day_tax", 0))
 	last_day_expenses = int(config.get_value("finance", "last_day_expenses", 0))
