@@ -599,7 +599,10 @@ func _request_new_company() -> void:
 	pending_company_name = start_name_input.text.strip_edges().left(28)
 	if pending_company_name.is_empty():
 		pending_company_name = "Northstar Group"
-	_create_new_company()
+	if FileAccess.file_exists(SAVE_PATH):
+		new_game_confirmation.popup_centered()
+	else:
+		_create_new_company()
 
 func _create_new_company() -> void:
 	var new_config := ConfigFile.new()
