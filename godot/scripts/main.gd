@@ -1279,6 +1279,7 @@ func _refresh_buttons() -> void:
 func _update_world() -> void:
 	if is_instance_valid(world_view):
 		world_view.set_buildings(buildings)
+		world_view.set_plot_rows(plot_rows)
 		world_view.set_workforce(workers + technicians + sales_managers)
 		world_view.set_fleet(trucks)
 		world_view.set_production_activity(production_today)
