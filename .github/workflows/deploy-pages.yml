@@ -1,32 +1,68 @@
-name: Deploy BUSINESS EMPIRE to GitHub Pages
+name: Build and deploy BUSINESS EMPIRE Web
 on:
   push:
     branches: [main]
+    paths:
+      - "godot/**"
+      - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
   group: pages
   cancel-in-progress: true
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
+    name: Export Godot Web game
     runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Import project resources
+        run: godot --headless --path godot --editor --quit
+      - name: Export Web build
+        run: |
+          mkdir -p godot/build
+          godot --headless --path godot --export-release "Web" build/index.html
+          test -s godot/build/index.html
+          find godot/build -maxdepth 1 -type f -printf '%f %s bytes\\n'
+          test -n "$(find godot/build -maxdepth 1 -type f -name '*.wasm' -print -quit)"
+          test -n "$(find godot/build -maxdepth 1 -type f -name '*.pck' -print -quit)"
+      - name: Upload Web game artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: business-empire-web
+          path: godot/build/
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    name: Publish Web game to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Download Web game
+        uses: actions/download-artifact@v4
+        with:
+          name: business-empire-web
+          path: ./public
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:
           enablement: true
-      - name: Upload artifact
+      - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: ./public
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
