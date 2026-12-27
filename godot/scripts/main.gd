@@ -138,6 +138,7 @@ var rivals_label: Label
 var city_option: OptionButton
 var city_status_label: Label
 var branch_status_label: Label
+var network_status_label: Label
 var export_status_label: Label
 var china_import_status_label: Label
 var china_supplier_option: OptionButton
@@ -270,6 +271,9 @@ func _build_interface() -> void:
 	side_box.add_child(branch_auto_restock_button)
 	branch_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	side_box.add_child(branch_status_label)
+	network_status_label = _label("", 11, Color("#b9c9da"))
+	network_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	side_box.add_child(network_status_label)
 	branch_destination_option = OptionButton.new()
 	branch_destination_option.custom_minimum_size = Vector2(0, 38)
 	side_box.add_child(branch_destination_option)
@@ -623,6 +627,29 @@ func _take_loan(amount: int) -> void:
 	_refresh()
 	_save_game()
 
+func _network_summary() -> String:
+	var open_count := 0
+	var total_stock := 0
+	var total_workers := 0
+	var daily_cost := 0
+	var lines: Array[String] = []
+	for city_variant in CITY_MARKETS.keys():
+		var city_name := str(city_variant)
+		var branch: Dictionary = _get_city_branch(city_name)
+		if not bool(branch.get("open", false)):
+			continue
+		open_count += 1
+		var stock := int(branch.get("stock", 0))
+		var branch_workers := int(branch.get("workers", 0))
+		total_stock += stock
+		total_workers += branch_workers
+		daily_cost += 100 + branch_workers * 50
+		var restock_mark := " · авто" if bool(branch_auto_restock.get(city_name, false)) else ""
+		lines.append("%s: %d од. · %d продавців%s" % [city_name, stock, branch_workers, restock_mark])
+	if open_count == 0:
+		return "Мережа ще не має відкритих магазинів."
+	return "МЕРЕЖА: %d магазинів · %d товарів · %d продавців · $%s/день\n%s" % [open_count, total_stock, total_workers, _money(daily_cost), "\n".join(lines)]
+
 func _simulate_city_branch_sales(branch: Dictionary) -> int:
 	var sales_capacity := 8 + int(branch.get("workers", 0)) + sales_managers * 2
 	var price_factor := clampf(1.2 - float(player_price - market_price) / 100.0, 0.30, 1.20)
@@ -800,6 +827,8 @@ func _refresh() -> void:
 			branch_status_label.text = "Магазин відкритий · запас %d од. · продавці %d · утримання $%d/день" % [int(branch.get("stock", 0)), int(branch.get("workers", 0)), 100 + int(branch.get("workers", 0)) * 50]
 		else:
 			branch_status_label.text = "У цьому місті ще немає твого магазину."
+	if is_instance_valid(network_status_label):
+		network_status_label.text = _network_summary()
 	if is_instance_valid(branch_destination_option):
 		_refresh_branch_destinations()
 	if is_instance_valid(branch_status_detail_label):
