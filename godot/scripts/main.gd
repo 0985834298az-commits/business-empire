@@ -26,6 +26,8 @@ var pending_materials: int = 0
 var materials_arrival_day: int = 0
 var pending_supplier := ""
 var market_price: int = MARKET_BASE_PRICE
+var player_price: int = MARKET_BASE_PRICE
+var marketing_days: int = 0
 var market_demand: int = 70
 var market_competition: int = 25
 var market_trend := "стабільний"
@@ -42,6 +44,8 @@ var workforce_label: Label
 var assets_label: Label
 var delivery_label: Label
 var market_label: Label
+var player_price_label: Label
+var marketing_label: Label
 var message_label: Label
 var company_label: Label
 var building_buttons: Dictionary = {}
@@ -123,6 +127,31 @@ func _build_interface() -> void:
 		building_buttons[kind] = button
 	side_box.add_child(HSeparator.new())
 	side_box.add_child(_label("ОПЕРАЦІЇ", 16, Color("#ffffff")))
+	side_box.add_child(_label("ЦІНОУТВОРЕННЯ", 15, Color("#ffffff")))
+	var price_row := HBoxContainer.new()
+	var lower_price := Button.new()
+	lower_price.text = "− $5"
+	lower_price.custom_minimum_size = Vector2(0, 38)
+	lower_price.pressed.connect(_change_player_price.bind(-5))
+	price_row.add_child(lower_price)
+	player_price_label = _label("$%d" % player_price, 17, Color("#50dda8"))
+	player_price_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	player_price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	price_row.add_child(player_price_label)
+	var raise_price := Button.new()
+	raise_price.text = "+ $5"
+	raise_price.custom_minimum_size = Vector2(0, 38)
+	raise_price.pressed.connect(_change_player_price.bind(5))
+	price_row.add_child(raise_price)
+	side_box.add_child(price_row)
+	var marketing_button := Button.new()
+	marketing_button.text = "Реклама · $300 / 3 дні"
+	marketing_button.custom_minimum_size = Vector2(0, 40)
+	marketing_button.pressed.connect(_launch_marketing)
+	side_box.add_child(marketing_button)
+	marketing_label = _label("Реклама не активна", 11, Color("#9fb1c7"))
+	side_box.add_child(marketing_label)
+	side_box.add_child(HSeparator.new())
 	side_box.add_child(_label("ПОСТАЧАЛЬНИКИ · 25 ОД.", 13, Color("#9fb1c7")))
 	for supplier_id in ["local", "regional", "global"]:
 		var supplier: Dictionary = SUPPLIERS[supplier_id]
@@ -268,9 +297,12 @@ func _finish_day() -> void:
 	finished_goods += produced
 	# Shops sell only goods that have actually been produced.
 	var sales_capacity := shops * (8 + workers)
-	sold = mini(finished_goods, sales_capacity)
+	var price_factor := clampf(1.2 - float(player_price - market_price) / 100.0, 0.30, 1.20)
+	var demand_factor := clampf(float(market_demand) / 70.0, 0.15, 1.25)
+	var effective_sales := int(floor(float(sales_capacity) * price_factor * demand_factor))
+	sold = mini(finished_goods, effective_sales)
 	finished_goods -= sold
-	income = sold * market_price
+	income = sold * player_price
 	var result := income - expenses
 	_update_market()
 	cash += result
@@ -295,6 +327,10 @@ func _refresh() -> void:
 	day_label.text = str(day)
 	reputation_label.text = "%d / 100" % reputation
 	market_label.text = "$%d · %d%%" % [market_price, market_demand]
+	if is_instance_valid(player_price_label):
+		player_price_label.text = "$%d" % player_price
+	if is_instance_valid(marketing_label):
+		marketing_label.text = "Реклама: ще %d дн." % marketing_days if marketing_days > 0 else "Реклама не активна"
 	stock_label.text = "%d / %d" % [finished_goods, raw_materials]
 	workforce_label.text = str(workers)
 	assets_label.text = "%d / %d" % [_building_count(), PLOT_COUNT]
@@ -306,9 +342,33 @@ func _refresh() -> void:
 	_update_world()
 	_refresh_buttons()
 
+func _change_player_price(amount: int) -> void:
+	player_price = clampi(player_price + amount, 30, 160)
+	_refresh()
+	_save_game()
+	message_label.text = "Твою ціну продажу змінено на $%d. Висока ціна може зменшити попит." % player_price
+
+func _launch_marketing() -> void:
+	const CAMPAIGN_COST := 300
+	if marketing_days > 0:
+		message_label.text = "Рекламна кампанія вже активна."
+		return
+	if cash < CAMPAIGN_COST:
+		message_label.text = "Недостатньо коштів для рекламної кампанії."
+		return
+	cash -= CAMPAIGN_COST
+	marketing_days = 3
+	market_demand = mini(100, market_demand + 15)
+	message_label.text = "Рекламну кампанію запущено на 3 ігрові дні."
+	_refresh()
+	_save_game()
+
 func _update_market() -> void:
 	# Demand and competitor pressure shift the market price once per in-game day.
 	var demand_shift := 0
+	if marketing_days > 0:
+		market_demand = mini(100, market_demand + 5)
+		marketing_days -= 1
 	if market_demand >= 80:
 		demand_shift = 3
 	elif market_demand <= 35:
@@ -412,6 +472,8 @@ func _save_game() -> void:
 	config.set_value("company", "materials_arrival_day", materials_arrival_day)
 	config.set_value("company", "pending_supplier", pending_supplier)
 	config.set_value("market", "price", market_price)
+	config.set_value("market", "player_price", player_price)
+	config.set_value("market", "marketing_days", marketing_days)
 	config.set_value("market", "demand", market_demand)
 	config.set_value("market", "competition", market_competition)
 	config.set_value("market", "trend", market_trend)
@@ -435,6 +497,8 @@ func _load_game() -> void:
 	materials_arrival_day = int(config.get_value("company", "materials_arrival_day", materials_arrival_day))
 	pending_supplier = str(config.get_value("company", "pending_supplier", pending_supplier))
 	market_price = int(config.get_value("market", "price", market_price))
+	player_price = int(config.get_value("market", "player_price", player_price))
+	marketing_days = int(config.get_value("market", "marketing_days", marketing_days))
 	market_demand = int(config.get_value("market", "demand", market_demand))
 	market_competition = int(config.get_value("market", "competition", market_competition))
 	market_trend = str(config.get_value("market", "trend", market_trend))
