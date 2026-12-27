@@ -159,3 +159,5 @@ Open branches in two unlocked cities to unlock intercity stock transfers. Purcha
 - The in-game HUD uses color-accented KPI cards for capital, stock, reputation, team, assets, deliveries and market conditions, plus a prominent live day indicator; the layout adapts card density and typography to mobile screens.
 
 - Plot interaction highlights the tile under the mouse, outlines the selected plot, and displays its plot number. Selecting an occupied plot reports the building type and its baseline daily income and maintenance cost; touch selection remains supported on mobile.
+
+- The isometric district reacts to the latest completed business day: customer sprites animate around shops when sales occur, warehouse beacons pulse while goods are in transit, factory conveyors reflect daily output, and office lights add subtle activity to company headquarters.
