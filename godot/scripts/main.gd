@@ -128,6 +128,7 @@ var reputation_label: Label
 var stock_label: Label
 var workforce_label: Label
 var assets_label: Label
+var plot_status_label: Label
 var delivery_label: Label
 var market_label: Label
 var player_price_label: Label
@@ -238,6 +239,9 @@ func _build_interface() -> void:
 	expand_land_button.pressed.connect(_expand_land)
 	side_box.add_child(expand_land_button)
 	side_box.add_child(_label("Обери споруду, потім вільну ділянку.", 13, Color("#a9b9ca")))
+	plot_status_label = _label("Ділянка не вибрана", 12, Color("#8bdcff"))
+	plot_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	side_box.add_child(plot_status_label)
 	for kind in ["shop", "warehouse", "factory", "office"]:
 		var data: Dictionary = BUILDINGS[kind]
 		var button := Button.new()
@@ -586,10 +590,22 @@ func _expand_land() -> void:
 	_refresh()
 	_save_game()
 
+func _update_plot_status() -> void:
+	if not is_instance_valid(plot_status_label):
+		return
+	if selected_plot < 0 or selected_plot >= buildings.size():
+		plot_status_label.text = "Ділянка не вибрана"
+		return
+	var plot_row := int(selected_plot / PLOT_COLUMNS) + 1
+	var plot_column := selected_plot % PLOT_COLUMNS + 1
+	var occupancy := "зайнята · %s" % str(BUILDINGS.get(str(buildings[selected_plot]), {}).get("title", "будівля")) if buildings[selected_plot] != "" else "вільна"
+	plot_status_label.text = "Ділянка #%d · ряд %d, місце %d · %s" % [selected_plot + 1, plot_row, plot_column, occupancy]
+
 func _on_plot_selected(index: int) -> void:
 	if index < 0 or index >= buildings.size():
 		return
 	selected_plot = index
+	_update_plot_status()
 	if buildings[index] != "":
 		message_label.text = "Ця ділянка вже зайнята. Обери іншу."
 		return
@@ -603,6 +619,7 @@ func _on_plot_selected(index: int) -> void:
 		return
 	cash -= cost
 	buildings[index] = selected_kind
+	_update_plot_status()
 	message_label.text = "Побудовано: %s. Обери наступну споруду або заверши день." % data.title
 	_update_world()
 	_refresh()
