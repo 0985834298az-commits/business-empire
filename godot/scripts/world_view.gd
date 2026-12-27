@@ -98,7 +98,7 @@ func _draw() -> void:
 				draw_polyline(diamond + PackedVector2Array([diamond[0]]), Color("#8bdcff"), 3.0, true)
 			if index < buildings.size() and buildings[index] != "":
 				_draw_building(c, str(buildings[index]))
-				if workforce_count > 0 and (str(buildings[index]) == "factory" or str(buildings[index]) == "shop"):
+				if workforce_count > 0 and str(buildings[index]) in ["factory", "shop", "warehouse", "office"]:
 					_draw_workers(c, index)
 			else:
 				_draw_greenery(c, index)
