@@ -45,6 +45,11 @@ var market_trend := "стабільний"
 var selected_market := "Одеса"
 var unlocked_markets: Array = ["Одеса"]
 var market_tax_rate: int = 5
+var pending_export_goods: int = 0
+var export_arrival_day: int = 0
+var export_destination := ""
+var export_payout: int = 0
+var export_freight_cost: int = 0
 var rival_prices: Dictionary = {"CityMart": 72, "NovaTrade": 79, "MarketPro": 68}
 var rival_market_shares: Dictionary = {"CityMart": 24, "NovaTrade": 18, "MarketPro": 15}
 var company_name := "Northstar Group"
@@ -65,6 +70,7 @@ var marketing_label: Label
 var rivals_label: Label
 var city_option: OptionButton
 var city_status_label: Label
+var export_status_label: Label
 var message_label: Label
 var company_label: Label
 var building_buttons: Dictionary = {}
@@ -160,6 +166,14 @@ func _build_interface() -> void:
 	city_status_label = _label("", 11, Color("#9fb1c7"))
 	city_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	side_box.add_child(city_status_label)
+	var export_button := Button.new()
+	export_button.text = "Експортувати 10 од. на цей ринок"
+	export_button.custom_minimum_size = Vector2(0, 42)
+	export_button.pressed.connect(_start_export)
+	side_box.add_child(export_button)
+	export_status_label = _label("Експорт: немає активних відправлень", 11, Color("#9fb1c7"))
+	export_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	side_box.add_child(export_status_label)
 	side_box.add_child(HSeparator.new())
 	side_box.add_child(_label("ОПЕРАЦІЇ", 16, Color("#ffffff")))
 	side_box.add_child(_label("ЦІНОУТВОРЕННЯ", 15, Color("#ffffff")))
@@ -358,6 +372,14 @@ func _finish_day() -> void:
 		pending_materials = 0
 		materials_arrival_day = 0
 		pending_supplier = ""
+	if pending_export_goods > 0 and day >= export_arrival_day:
+		cash += export_payout
+		delivery_message += " Експорт до %s завершено: +$%s за %d од." % [export_destination, _money(export_payout), pending_export_goods]
+		pending_export_goods = 0
+		export_arrival_day = 0
+		export_destination = ""
+		export_payout = 0
+		export_freight_cost = 0
 	if sold > 0:
 		reputation = mini(100, reputation + 1)
 	elif result < 0:
@@ -374,6 +396,11 @@ func _refresh() -> void:
 	if is_instance_valid(city_status_label):
 		var city_data: Dictionary = CITY_MARKETS[selected_market]
 		city_status_label.text = "%s · податок %d%% · попит %d%%" % [city_data.country, market_tax_rate, market_demand]
+	if is_instance_valid(export_status_label):
+		if pending_export_goods > 0:
+			export_status_label.text = "У дорозі до %s: %d од. · прибуття день %d · очікувана виручка $%s" % [export_destination, pending_export_goods, export_arrival_day, _money(export_payout)]
+		else:
+			export_status_label.text = "Експорт: немає активних відправлень"
 	if is_instance_valid(city_option):
 		for i in range(CITY_MARKETS.size()):
 			if city_option.get_item_text(i).begins_with(selected_market + " ·"):
@@ -395,6 +422,46 @@ func _refresh() -> void:
 		delivery_label.text = "Немає"
 	_update_world()
 	_refresh_buttons()
+
+func _start_export() -> void:
+	if pending_export_goods > 0:
+		message_label.text = "Одне експортне відправлення вже в дорозі."
+		return
+	if selected_market == "Одеса":
+		message_label.text = "Обери закордонний ринок для експорту."
+		return
+	const SHIPMENT_UNITS := 10
+	if finished_goods < SHIPMENT_UNITS:
+		message_label.text = "Потрібно щонайменше 10 одиниць готового товару."
+		return
+	var city_data: Dictionary = CITY_MARKETS[selected_market]
+	var country := str(city_data.country)
+	var freight := 250
+	var travel_days := 2
+	match country:
+		"Німеччина":
+			freight = 400
+			travel_days = 3
+		"Китай":
+			freight = 700
+			travel_days = 5
+		"США":
+			freight = 1000
+			travel_days = 6
+	if cash < freight:
+		message_label.text = "Недостатньо коштів на міжнародну доставку: $%s." % _money(freight)
+		return
+	finished_goods -= SHIPMENT_UNITS
+	cash -= freight
+	pending_export_goods = SHIPMENT_UNITS
+	export_destination = selected_market
+	export_freight_cost = freight
+	export_arrival_day = day + travel_days
+	var gross_payout := SHIPMENT_UNITS * player_price
+	export_payout = gross_payout - int(round(float(gross_payout) * float(market_tax_rate) / 100.0))
+	message_label.text = "Експорт оформлено: %d од. до %s. Доставка %d дн., логістика $%s." % [SHIPMENT_UNITS, selected_market, travel_days, _money(freight)]
+	_refresh()
+	_save_game()
 
 func _on_market_selected(index: int) -> void:
 	var city_name := str(CITY_MARKETS.keys()[index])
@@ -599,6 +666,11 @@ func _save_game() -> void:
 	config.set_value("expansion", "selected_market", selected_market)
 	config.set_value("expansion", "unlocked_markets", PackedStringArray(unlocked_markets))
 	config.set_value("expansion", "tax_rate", market_tax_rate)
+	config.set_value("trade", "pending_export_goods", pending_export_goods)
+	config.set_value("trade", "export_arrival_day", export_arrival_day)
+	config.set_value("trade", "export_destination", export_destination)
+	config.set_value("trade", "export_payout", export_payout)
+	config.set_value("trade", "export_freight_cost", export_freight_cost)
 	config.set_value("market", "rival_prices", rival_prices)
 	config.set_value("market", "rival_market_shares", rival_market_shares)
 	config.set_value("world", "buildings", PackedStringArray(buildings))
@@ -629,6 +701,11 @@ func _load_game() -> void:
 	selected_market = str(config.get_value("expansion", "selected_market", selected_market))
 	unlocked_markets = Array(config.get_value("expansion", "unlocked_markets", PackedStringArray(["Одеса"])))
 	market_tax_rate = int(config.get_value("expansion", "tax_rate", market_tax_rate))
+	pending_export_goods = int(config.get_value("trade", "pending_export_goods", pending_export_goods))
+	export_arrival_day = int(config.get_value("trade", "export_arrival_day", export_arrival_day))
+	export_destination = str(config.get_value("trade", "export_destination", export_destination))
+	export_payout = int(config.get_value("trade", "export_payout", export_payout))
+	export_freight_cost = int(config.get_value("trade", "export_freight_cost", export_freight_cost))
 	if not CITY_MARKETS.has(selected_market):
 		selected_market = "Одеса"
 	rival_prices = config.get_value("market", "rival_prices", rival_prices)
