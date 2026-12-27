@@ -96,3 +96,10 @@ Open branches in two unlocked cities to unlock intercity stock transfers. Purcha
 - Each loan has a fixed 12% total interest charge and a 20 in-game-day repayment term.
 - Repayments are automatically charged daily and included in the daily financial expense report.
 - The outstanding balance and repayment schedule persist in the save file; a new loan is unavailable until the current one is fully repaid.
+
+### Land expansion
+
+- The starting company owns 36 isometric plots arranged in a 6×6 grid.
+- The player can purchase additional rows of six plots, expanding the map up to 60 plots (10×6).
+- Expansion prices by row: $8,000, $14,000, $22,000 and $32,000.
+- Existing building positions are preserved; new land capacity and ownership are saved with the game.
