@@ -98,6 +98,7 @@ var selected_recipe := "daily"
 var factory_upgrade_level: int = 0
 var recipe_upgrade_levels: Dictionary = {"daily": 0, "premium": 0, "gift": 0}
 var production_today: int = 0
+var sales_today: int = 0
 var last_day_gross_revenue: int = 0
 var last_day_tax: int = 0
 var last_day_expenses: int = 0
@@ -880,6 +881,7 @@ func _finish_day() -> void:
 	production_cost_today = completed_batches * (material_per_batch * int(round(raw_material_unit_cost)) + int(recipe.processing_cost))
 	expenses += production_cost_today
 	production_today = produced
+	sales_today = sold
 	raw_materials -= completed_batches * material_per_batch
 	finished_goods += produced
 	# Every open city branch trades during each in-game day.
@@ -1664,6 +1666,8 @@ func _update_world() -> void:
 		world_view.set_workforce(workers + technicians + sales_managers)
 		world_view.set_fleet(trucks)
 		world_view.set_production_activity(production_today)
+		world_view.set_sales_activity(sales_today)
+		world_view.set_logistics_activity(pending_materials + pending_china_import + pending_export_goods + branch_shipment_units)
 		world_view.set_company_brand(company_name)
 
 func _building_count() -> int:
