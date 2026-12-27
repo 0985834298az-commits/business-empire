@@ -196,6 +196,13 @@ func _draw_building(c: Vector2, kind: String) -> void:
 			draw_line(c + Vector2(-10, -10 + slat * 2.5), c + Vector2(10, -10 + slat * 2.5), Color("#8b7654"), 1.0)
 		draw_rect(Rect2(c + Vector2(-20, -2), Vector2(5, 5)), Color("#b88950"))
 		draw_rect(Rect2(c + Vector2(15, -2), Vector2(5, 5)), Color("#d1a45e"))
+		# A small animated pallet mover makes the loading area feel active.
+		var mover_x := 20.0 + sin(animation_clock * 1.8) * 3.0
+		var mover := c + Vector2(mover_x, 3)
+		draw_rect(Rect2(mover + Vector2(-4, -7), Vector2(8, 5)), Color("#e3b64f"))
+		draw_line(mover + Vector2(-3, -2), mover + Vector2(5, -2), Color("#263746"), 1.5)
+		draw_circle(mover + Vector2(-2, 0), 1.8, Color("#263746"))
+		draw_circle(mover + Vector2(4, 0), 1.8, Color("#263746"))
 	elif kind == "office":
 		for floor in range(3):
 			for window in range(3):
