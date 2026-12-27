@@ -3,6 +3,11 @@ extends Control
 const WorldViewScript = preload("res://scripts/world_view.gd")
 const SAVE_PATH := "user://business_empire_save.cfg"
 const PLOT_COUNT := 36
+const SUPPLIERS := {
+	"local": {"title": "Місцевий", "price": 650, "days": 1, "delay_chance": 0.03},
+	"regional": {"title": "Регіональний", "price": 450, "days": 2, "delay_chance": 0.10},
+	"global": {"title": "Міжнародний", "price": 300, "days": 4, "delay_chance": 0.25}
+}
 const BUILDINGS := {
 	"shop": {"title": "Магазин", "cost": 1500, "income": 280, "expense": 70},
 	"warehouse": {"title": "Склад", "cost": 1000, "income": 0, "expense": 25},
@@ -18,6 +23,7 @@ var finished_goods: int = 0
 var workers: int = 0
 var pending_materials: int = 0
 var materials_arrival_day: int = 0
+var pending_supplier := ""
 var company_name := "Northstar Group"
 var selected_kind := "shop"
 var selected_plot: int = -1
@@ -33,6 +39,7 @@ var delivery_label: Label
 var message_label: Label
 var company_label: Label
 var building_buttons: Dictionary = {}
+var supplier_buttons: Dictionary = {}
 var stats_container: HBoxContainer
 var side_panel: PanelContainer
 var root_container: VBoxContainer
@@ -109,11 +116,16 @@ func _build_interface() -> void:
 		building_buttons[kind] = button
 	side_box.add_child(HSeparator.new())
 	side_box.add_child(_label("ОПЕРАЦІЇ", 16, Color("#ffffff")))
-	var supply_button := Button.new()
-	supply_button.text = "Замовити 25 сировини · $450"
-	supply_button.custom_minimum_size = Vector2(0, 42)
-	supply_button.pressed.connect(_buy_materials)
-	side_box.add_child(supply_button)
+	side_box.add_child(_label("ПОСТАЧАЛЬНИКИ · 25 ОД.", 13, Color("#9fb1c7")))
+	for supplier_id in ["local", "regional", "global"]:
+		var supplier: Dictionary = SUPPLIERS[supplier_id]
+		var supplier_button := Button.new()
+		supplier_button.text = "%s · $%s · %d дн." % [supplier.title, _money(supplier.price), supplier.days]
+		supplier_button.custom_minimum_size = Vector2(0, 40)
+		supplier_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		supplier_button.pressed.connect(_order_materials.bind(supplier_id))
+		side_box.add_child(supplier_button)
+		supplier_buttons[supplier_id] = supplier_button
 	var worker_button := Button.new()
 	worker_button.text = "Найняти працівника · $700"
 	worker_button.custom_minimum_size = Vector2(0, 42)
@@ -261,6 +273,7 @@ func _finish_day() -> void:
 		delivery_message = " Доставка прибула: +%d сировини." % pending_materials
 		pending_materials = 0
 		materials_arrival_day = 0
+		pending_supplier = ""
 	if sold > 0:
 		reputation = mini(100, reputation + 1)
 	elif result < 0:
@@ -277,34 +290,39 @@ func _refresh() -> void:
 	workforce_label.text = str(workers)
 	assets_label.text = "%d / %d" % [_building_count(), PLOT_COUNT]
 	if pending_materials > 0:
-		delivery_label.text = "%d од. · день %d" % [pending_materials, materials_arrival_day]
+		var supplier_title: String = str(SUPPLIERS.get(pending_supplier, {}).get("title", "Постачальник"))
+		delivery_label.text = "%s · %d од. · д.%d" % [supplier_title, pending_materials, materials_arrival_day]
 	else:
 		delivery_label.text = "Немає"
 	_update_world()
 	_refresh_buttons()
 
-func _buy_materials() -> void:
-	const PRICE := 450
-	const ORDER_SIZE := 25
-	const DELIVERY_DAYS := 2
-	if pending_materials > 0:
-		message_label.text = "Постачальник уже виконує замовлення. Дочекайся доставки."
+func _order_materials(supplier_id: String) -> void:
+	if not SUPPLIERS.has(supplier_id):
 		return
+	if pending_materials > 0:
+		message_label.text = "У тебе вже є замовлення в дорозі."
+		return
+	var supplier: Dictionary = SUPPLIERS[supplier_id]
 	var warehouse_count := 0
 	for kind in buildings:
 		if kind == "warehouse":
 			warehouse_count += 1
 	var storage_capacity := 25 + warehouse_count * 50
-	if raw_materials + ORDER_SIZE > storage_capacity:
-		message_label.text = "Недостатньо місця на складі. Побудуй додатковий склад."
+	if raw_materials + 25 > storage_capacity:
+		message_label.text = "Недостатньо місця. Побудуй додатковий склад або використай запаси."
 		return
-	if cash < PRICE:
-		message_label.text = "Недостатньо коштів для замовлення у постачальника."
+	var price: int = supplier.price
+	if cash < price:
+		message_label.text = "Недостатньо коштів для цього замовлення."
 		return
-	cash -= PRICE
-	pending_materials = ORDER_SIZE
-	materials_arrival_day = day + DELIVERY_DAYS
-	message_label.text = "Замовлення оформлено: 25 одиниць. Доставка через %d ігрові дні." % DELIVERY_DAYS
+	cash -= price
+	pending_materials = 25
+	pending_supplier = supplier_id
+	var delay_days := 1 if randf() < float(supplier.delay_chance) else 0
+	materials_arrival_day = day + int(supplier.days) + delay_days
+	var delay_note := " Можлива затримка врахована." if delay_days > 0 else ""
+	message_label.text = "%s: замовлення на 25 од. оформлено. Прибуття — день %d.%s" % [supplier.title, materials_arrival_day, delay_note]
 	_refresh()
 	_save_game()
 
@@ -364,6 +382,7 @@ func _save_game() -> void:
 	config.set_value("company", "workers", workers)
 	config.set_value("company", "pending_materials", pending_materials)
 	config.set_value("company", "materials_arrival_day", materials_arrival_day)
+	config.set_value("company", "pending_supplier", pending_supplier)
 	config.set_value("world", "buildings", PackedStringArray(buildings))
 	var error := config.save(SAVE_PATH)
 	if error != OK and is_instance_valid(message_label):
@@ -382,6 +401,7 @@ func _load_game() -> void:
 	workers = int(config.get_value("company", "workers", workers))
 	pending_materials = int(config.get_value("company", "pending_materials", pending_materials))
 	materials_arrival_day = int(config.get_value("company", "materials_arrival_day", materials_arrival_day))
+	pending_supplier = str(config.get_value("company", "pending_supplier", pending_supplier))
 	var saved: PackedStringArray = config.get_value("world", "buildings", PackedStringArray())
 	if saved.size() == PLOT_COUNT:
 		buildings = Array(saved)
